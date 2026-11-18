@@ -14,7 +14,34 @@ MqttManager mqttManager(boxController);
 BleManager bleManager;
 DisplayManager displayManager;
 
-void setup() {
+#ifndef DISABLE_SERIAL_UNLOCK
+// Đọc phím số 1/2/3 từ terminal Serial và mở solenoid của ngăn tương ứng để test khi lắp đặt
+void handleSerialUnlock()
+{
+  while (Serial.avail able() > 0)
+  {
+    char key = Serial.read();
+    if (key < '1' || key > '9')
+      continue;
+
+    int box = key - '0';
+    if (!boxController.hasBox(box))
+    {
+      Serial.printf("[SERIAL_TEST] Ngăn #%d không tồn tại\n", box);
+      continue;
+    }
+
+    Serial.printf("[SERIAL_TEST] Nhận phím %c -> Mở solenoid ngăn #%d\n", key, box);
+    if (!boxController.unlock(box, 5000))
+    {
+      Serial.printf("[SERIAL_TEST] Không mở được ngăn #%d\n", box);
+    }
+  }
+}
+#endif
+
+void setup()
+{
   Serial.begin(115200);
   delay(1000);
   Serial.println("\n=== SMART LOCKER IOT CONTROLLER ===");
@@ -30,19 +57,22 @@ void setup() {
   unsigned long wifiStartTime = millis();
 
   // Kết nối WiFi kèm cập nhật animation màn hình
-  NetworkManager::connectWifi([&]() {
-    displayManager.update();
-  });
+  NetworkManager::connectWifi([&]()
+                              { displayManager.update(); });
 
   // Cập nhật giao diện dựa trên kết quả kết nối WiFi
-  if (WiFi.status() == WL_CONNECTED) {
+  if (WiFi.status() == WL_CONNECTED)
+  {
     Serial.println("[DISPLAY] WiFi connected -> Giữ animation hiển thị đủ thời gian tối thiểu");
-    while (millis() - wifiStartTime < WIFI_CONNECT_MIN_DISPLAY_MS) {
+    while (millis() - wifiStartTime < WIFI_CONNECT_MIN_DISPLAY_MS)
+    {
       displayManager.update();
       delay(50);
     }
     displayManager.showIdle();
-  } else {
+  }
+  else
+  {
     Serial.println("[DISPLAY] WiFi failed -> Show error screen");
     displayManager.showWifiFailed(WIFI_SSID);
   }
@@ -56,15 +86,16 @@ void setup() {
   pinMode(CAM_STATUS_PIN, INPUT_PULLDOWN);
 
   // Đăng ký callback khi đếm ngược 3s hoàn tất để gửi xung kích hoạt chụp ảnh cho ESP32-CAM
-  displayManager.setOnFaceTrigger([]() {
+  displayManager.setOnFaceTrigger([]()
+                                  {
     Serial.println("[KIOSK_FACE] Đếm ngược hoàn tất -> Phát xung kích hoạt chụp cho ESP32-CAM");
     digitalWrite(CAM_TRIGGER_PIN, HIGH);
     delay(80);
-    digitalWrite(CAM_TRIGGER_PIN, LOW);
-  });
+    digitalWrite(CAM_TRIGGER_PIN, LOW); });
 
   // Đăng ký callback khi người dùng nhập đủ 6 ký tự mã OTP trên màn hình Kiosk
-  displayManager.setOnOtpSubmit([](const String& pin) {
+  displayManager.setOnOtpSubmit([](const String &pin)
+                                {
     Serial.printf("[KIOSK_OTP] Người dùng nhập mã OTP: %s -> Gửi yêu cầu xác thực API\n", pin.c_str());
 
     // Gửi yêu cầu xác thực mã OTP lên máy chủ Backend NestJS
@@ -93,26 +124,32 @@ void setup() {
     } else {
       Serial.printf("[KIOSK_OTP] Xác thực thất bại: %s -> Hiển thị lỗi\n", res.errorMessage.c_str());
       displayManager.showError(res.errorMessage.c_str());
-    }
-  });
+    } });
 }
 
-void loop() {
+void loop()
+{
   displayManager.update();
   NetworkManager::maintainConnection();
   mqttManager.update();
   boxController.update();
+#ifndef DISABLE_SERIAL_UNLOCK
+  handleSerialUnlock();
+#endif
 
   // Kiểm tra tín hiệu báo lỗi từ ESP32-CAM khi đang chờ xác thực khuôn mặt
-  if (displayManager.getCurrentState() == STATE_FACE_PROCESSING) {
-    if (digitalRead(CAM_STATUS_PIN) == HIGH) {
+  if (displayManager.getCurrentState() == STATE_FACE_PROCESSING)
+  {
+    if (digitalRead(CAM_STATUS_PIN) == HIGH)
+    {
       Serial.println("[KIOSK_FACE] Nhan tin hieu loi tu ESP32-CAM -> Hien thi thong bao");
       displayManager.showError("FACE NOT RECOGNIZED");
     }
   }
 
   // Quét cảm biến của mọi ngăn, mỗi sự kiện được báo kèm số ngăn của chính cảm biến vừa đổi trạng thái
-  boxController.pollSensors([](int box, BoxEvent event) {
+  boxController.pollSensors([](int box, BoxEvent event)
+                            {
     switch (event) {
       case BOX_DOOR_CLOSED:
         Serial.printf("[SENSOR] Ngăn #%d: cánh cửa vừa được đóng kín!\n", box);
@@ -136,8 +173,7 @@ void loop() {
         Serial.printf("[SENSOR] Ngăn #%d đã trống!\n", box);
         mqttManager.publishStatus("ITEM_REMOVED", box);
         break;
-    }
-  });
+    } });
 
 #ifdef BOX_SELFTEST
   boxController.printSensorSnapshot();
