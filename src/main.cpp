@@ -18,7 +18,7 @@ DisplayManager displayManager;
 // Đọc phím số 1/2/3 từ terminal Serial và mở solenoid của ngăn tương ứng để test khi lắp đặt
 void handleSerialUnlock()
 {
-  while (Serial.avail able() > 0)
+  while (Serial.available() > 0)
   {
     char key = Serial.read();
     if (key < '1' || key > '9')
@@ -57,8 +57,15 @@ void setup()
   unsigned long wifiStartTime = millis();
 
   // Kết nối WiFi kèm cập nhật animation màn hình
+  // Trong lúc chờ WiFi vẫn nhận phím 1/2/3 và cập nhật relay để test solenoid được kể cả khi WiFi lỗi
   NetworkManager::connectWifi([&]()
-                              { displayManager.update(); });
+                              {
+    displayManager.update();
+    boxController.update();
+#ifndef DISABLE_SERIAL_UNLOCK
+    handleSerialUnlock();
+#endif
+  });
 
   // Cập nhật giao diện dựa trên kết quả kết nối WiFi
   if (WiFi.status() == WL_CONNECTED)
@@ -130,12 +137,12 @@ void setup()
 void loop()
 {
   displayManager.update();
-  NetworkManager::maintainConnection();
-  mqttManager.update();
   boxController.update();
 #ifndef DISABLE_SERIAL_UNLOCK
   handleSerialUnlock();
 #endif
+  NetworkManager::maintainConnection();
+  mqttManager.update();
 
   // Kiểm tra tín hiệu báo lỗi từ ESP32-CAM khi đang chờ xác thực khuôn mặt
   if (displayManager.getCurrentState() == STATE_FACE_PROCESSING)

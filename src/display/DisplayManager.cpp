@@ -1,53 +1,55 @@
 #include "DisplayManager.h"
 #include "../config/Config.h"
+#include "../api/ErrorTexts.h"
 #include <mbedtls/sha256.h>
 #include <time.h>
 #include <qrcode.h>
 
 // Bảng màu giao diện Kiosk hiện đại phong cách công nghiệp tối giản
-#define COLOR_BG            0x08A5  // Nền chính xanh than tối #0F172A
-#define COLOR_SURFACE       0x1967  // Mặt phím than chì #1E293B
-#define COLOR_SURFACE_LIGHT 0x32A6  // Mặt phím phụ #334155
-#define COLOR_BORDER        0x4453  // Viền phím bấm #475569
-#define COLOR_ACCENT        0x0D5D  // Màu điểm nhấn Cyan Electric #0EA5E9
-#define COLOR_TEXT_ACCENT   0x3DBF  // Màu chữ điểm nhấn Sky #38BDF8
-#define COLOR_SUCCESS       0x15AC  // Xanh lá báo thành công #10B981
-#define COLOR_DANGER        0xED88  // Đỏ cảnh báo lỗi #EF4444
-#define COLOR_TEXT_MUTED    0x9536  // Màu chữ phụ Slate 400 #94A3B8
-#define COLOR_TEXT_PRIMARY  0xFFFF  // Màu chữ chính Trắng tinh
-#define COLOR_WARNING       0xFD20  // Màu vàng cam cảnh báo #FF6600
-#define COLOR_PURPLE        0x91F9  // Tím công nghệ cho Face ID #9333EA
+#define COLOR_BG 0x08A5            // Nền chính xanh than tối #0F172A
+#define COLOR_SURFACE 0x1967       // Mặt phím than chì #1E293B
+#define COLOR_SURFACE_LIGHT 0x32A6 // Mặt phím phụ #334155
+#define COLOR_BORDER 0x4453        // Viền phím bấm #475569
+#define COLOR_ACCENT 0x0D5D        // Màu điểm nhấn Cyan Electric #0EA5E9
+#define COLOR_TEXT_ACCENT 0x3DBF   // Màu chữ điểm nhấn Sky #38BDF8
+#define COLOR_SUCCESS 0x15AC       // Xanh lá báo thành công #10B981
+#define COLOR_DANGER 0xED88        // Đỏ cảnh báo lỗi #EF4444
+#define COLOR_TEXT_MUTED 0x9536    // Màu chữ phụ Slate 400 #94A3B8
+#define COLOR_TEXT_PRIMARY 0xFFFF  // Màu chữ chính Trắng tinh
+#define COLOR_WARNING 0xFD20       // Màu vàng cam cảnh báo #FF6600
+#define COLOR_PURPLE 0x91F9        // Tím công nghệ cho Face ID #9333EA
 
 // Khởi tạo đối tượng quản lý màn hình cùng các trạng thái mặc định ban đầu
 DisplayManager::DisplayManager()
-  : tft(TFT_eSPI()),
-    currentState(STATE_WIFI_CONNECTING),
-    enteredPin(""),
-    stateStartTime(0),
-    currentUnlockedBox(0),
-    currentErrorMessage("INVALID PIN CODE"),
-    currentSsid(""),
-    dotFrame(0),
-    lastDotTime(0),
-    wasTouched(false),
-    lastTouchTime(0),
-    otpSubmitCallback(nullptr),
-    paymentBoxNumber(0),
-    paymentFeeAmount(0),
-    paymentOrderCode(0),
-    paymentQrPayload(""),
-    paymentMessage(""),
-    faceCountdownSec(FACE_COUNTDOWN_SECONDS),
-    lastCountdownTick(0),
-    faceTriggerCallback(nullptr),
-    qrStatus(QR_STATUS_ACTIVE),
-    qrStartTime(0),
-    currentQrToken(""),
-    currentQrPayload(""),
-    lastQrProgressUpdate(0) {}
+    : tft(TFT_eSPI()),
+      currentState(STATE_WIFI_CONNECTING),
+      enteredPin(""),
+      stateStartTime(0),
+      currentUnlockedBox(0),
+      currentErrorMessage("INVALID PIN CODE"),
+      currentSsid(""),
+      dotFrame(0),
+      lastDotTime(0),
+      wasTouched(false),
+      lastTouchTime(0),
+      otpSubmitCallback(nullptr),
+      paymentBoxNumber(0),
+      paymentFeeAmount(0),
+      paymentOrderCode(0),
+      paymentQrPayload(""),
+      paymentMessage(""),
+      faceCountdownSec(FACE_COUNTDOWN_SECONDS),
+      lastCountdownTick(0),
+      faceTriggerCallback(nullptr),
+      qrStatus(QR_STATUS_ACTIVE),
+      qrStartTime(0),
+      currentQrToken(""),
+      currentQrPayload(""),
+      lastQrProgressUpdate(0) {}
 
 // Khởi tạo phần cứng màn hình LCD và cấu hình cảm ứng nhưng không vẽ màn hình
-void DisplayManager::begin() {
+void DisplayManager::begin()
+{
   tft.init();
   tft.setRotation(1);
   tft.fillScreen(COLOR_BG);
@@ -60,95 +62,106 @@ void DisplayManager::begin() {
 }
 
 // Chuyển đổi trạng thái hiển thị hiện tại và vẽ lại giao diện tương ứng
-void DisplayManager::setState(DisplayState newState) {
+void DisplayManager::setState(DisplayState newState)
+{
   currentState = newState;
   stateStartTime = millis();
 
-  switch (currentState) {
-    case STATE_WIFI_CONNECTING:
-      dotFrame = 0;
-      lastDotTime = millis();
-      drawWifiConnectingScreen();
-      break;
-    case STATE_WIFI_FAILED:
-      drawWifiFailedScreen();
-      break;
-    case STATE_IDLE:
-      enteredPin = "";
-      drawIdleScreen();
-      break;
-    case STATE_QR:
-      drawQrScreen();
-      break;
-    case STATE_KEYPAD:
-      enteredPin = "";
-      drawKeypadScreen();
-      break;
-    case STATE_FACE_COUNTDOWN:
-      faceCountdownSec = FACE_COUNTDOWN_SECONDS;
-      lastCountdownTick = millis();
-      drawFaceCountdownScreen();
-      break;
-    case STATE_FACE_PROCESSING:
-      drawFaceProcessingScreen();
-      break;
-    case STATE_PAYMENT_QR:
-      drawPaymentQrScreen();
-      break;
-    case STATE_SUCCESS:
-      drawSuccessScreen();
-      break;
-    case STATE_ERROR:
-      drawErrorScreen();
-      break;
+  switch (currentState)
+  {
+  case STATE_WIFI_CONNECTING:
+    dotFrame = 0;
+    lastDotTime = millis();
+    drawWifiConnectingScreen();
+    break;
+  case STATE_WIFI_FAILED:
+    drawWifiFailedScreen();
+    break;
+  case STATE_IDLE:
+    enteredPin = "";
+    drawIdleScreen();
+    break;
+  case STATE_QR:
+    drawQrScreen();
+    break;
+  case STATE_KEYPAD:
+    enteredPin = "";
+    drawKeypadScreen();
+    break;
+  case STATE_FACE_COUNTDOWN:
+    faceCountdownSec = FACE_COUNTDOWN_SECONDS;
+    lastCountdownTick = millis();
+    drawFaceCountdownScreen();
+    break;
+  case STATE_FACE_PROCESSING:
+    drawFaceProcessingScreen();
+    break;
+  case STATE_PAYMENT_QR:
+    drawPaymentQrScreen();
+    break;
+  case STATE_SUCCESS:
+    drawSuccessScreen();
+    break;
+  case STATE_ERROR:
+    drawErrorScreen();
+    break;
   }
 }
 
 // Hiển thị màn hình đang kết nối WiFi kèm SSID đang thử kết nối
-void DisplayManager::showWifiConnecting(const char* ssid) {
+void DisplayManager::showWifiConnecting(const char *ssid)
+{
   currentSsid = ssid ? ssid : "";
   setState(STATE_WIFI_CONNECTING);
 }
 
 // Hiển thị màn hình kết nối WiFi thất bại kèm đếm ngược thử lại
-void DisplayManager::showWifiFailed(const char* ssid) {
+void DisplayManager::showWifiFailed(const char *ssid)
+{
   currentSsid = ssid ? ssid : "";
   setState(STATE_WIFI_FAILED);
 }
 
 // Chuyển nhanh màn hình về chế độ chờ mặc định
-void DisplayManager::showIdle() {
+void DisplayManager::showIdle()
+{
   setState(STATE_IDLE);
 }
 
 // Chuyển sang màn hình hiển thị mã QR toàn màn hình
-void DisplayManager::showQrScreen() {
+void DisplayManager::showQrScreen()
+{
   setState(STATE_QR);
 }
 
 // Bắt đầu đếm ngược 3 giây để chụp ảnh khuôn mặt
-void DisplayManager::startFaceCountdown() {
+void DisplayManager::startFaceCountdown()
+{
   setState(STATE_FACE_COUNTDOWN);
 }
 
 // Chuyển sang màn hình đang xử lý nhận diện AI
-void DisplayManager::showFaceProcessing() {
+void DisplayManager::showFaceProcessing()
+{
   setState(STATE_FACE_PROCESSING);
 }
 
 // Lưu hàm callback kích hoạt xung chụp ảnh sau khi đếm ngược kết thúc
-void DisplayManager::setOnFaceTrigger(std::function<void()> callback) {
+void DisplayManager::setOnFaceTrigger(std::function<void()> callback)
+{
   faceTriggerCallback = callback;
 }
 
 // Kích hoạt hiển thị màn hình mở tủ thành công cùng số ngăn tương ứng
-void DisplayManager::showSuccess(int boxNumber) {
+void DisplayManager::showSuccess(int boxNumber)
+{
   currentUnlockedBox = boxNumber;
   setState(STATE_SUCCESS);
 }
 
 // Kích hoạt hiển thị màn hình thanh toán cước phí mở tủ kèm mã QR
-void DisplayManager::showPaymentQr(int boxNumber, int feeAmount, long orderCode, const char* qrPayload, const char* message) {
+void DisplayManager::showPaymentQr(int boxNumber, int feeAmount, long orderCode, const char *qrPayload, const char *message)
+{
   paymentBoxNumber = boxNumber > 0 ? boxNumber : 0;
   paymentFeeAmount = feeAmount;
   paymentOrderCode = orderCode;
@@ -158,22 +171,28 @@ void DisplayManager::showPaymentQr(int boxNumber, int feeAmount, long orderCode,
 }
 
 // Kích hoạt hiển thị màn hình thông báo lỗi khi xác thực thất bại
-void DisplayManager::showError(const char* errorMessage) {
-  if (errorMessage != nullptr && strlen(errorMessage) > 0) {
+void DisplayManager::showError(const char *errorMessage)
+{
+  if (errorMessage != nullptr && strlen(errorMessage) > 0)
+  {
     currentErrorMessage = errorMessage;
-  } else {
+  }
+  else
+  {
     currentErrorMessage = "INVALID PIN CODE";
   }
   setState(STATE_ERROR);
 }
 
 // Lưu hàm callback nhận kết quả khi người dùng nhập đủ 6 ký tự mã OTP
-void DisplayManager::setOnOtpSubmit(std::function<void(const String&)> callback) {
+void DisplayManager::setOnOtpSubmit(std::function<void(const String &)> callback)
+{
   otpSubmitCallback = callback;
 }
 
 // Vẽ giao diện màn hình đang kết nối WiFi tối giản: icon nhỏ, 2 dòng thông tin
-void DisplayManager::drawWifiConnectingScreen() {
+void DisplayManager::drawWifiConnectingScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // WiFi icon gọn: 2 cung tròn + chấm trung tâm, căn giữa màn hình
@@ -197,23 +216,29 @@ void DisplayManager::drawWifiConnectingScreen() {
 }
 
 // Cập nhật animation bằng cách thêm dấu chấm vào dòng chữ chính mỗi 600ms
-void DisplayManager::updateWifiAnimation() {
-  if (millis() - lastDotTime < 600) return;
+void DisplayManager::updateWifiAnimation()
+{
+  if (millis() - lastDotTime < 600)
+    return;
   lastDotTime = millis();
   dotFrame = (dotFrame + 1) % 3;
 
-  if (currentState == STATE_WIFI_CONNECTING) {
+  if (currentState == STATE_WIFI_CONNECTING)
+  {
     // Xóa chỉ vùng dòng text animation để tránh flicker toàn màn hình
     tft.fillRect(0, 124, 320, 20, COLOR_BG);
     tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
 
-    const char* frames[] = {"Connecting WiFi .", "Connecting WiFi ..", "Connecting WiFi ..."};
+    const char *frames[] = {"Connecting WiFi .", "Connecting WiFi ..", "Connecting WiFi ..."};
     tft.drawCentreString(frames[dotFrame], 160, 126, 2);
-  } else if (currentState == STATE_WIFI_FAILED) {
+  }
+  else if (currentState == STATE_WIFI_FAILED)
+  {
     // Cập nhật dòng đếm ngược retry
     unsigned long elapsed = millis() - stateStartTime;
     int remaining = 5 - (int)(elapsed / 1000);
-    if (remaining < 0) remaining = 0;
+    if (remaining < 0)
+      remaining = 0;
 
     tft.fillRect(0, 168, 320, 18, COLOR_BG);
     tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
@@ -224,7 +249,8 @@ void DisplayManager::updateWifiAnimation() {
 }
 
 // Vẽ giao diện màn hình kết nối WiFi thất bại tối giản
-void DisplayManager::drawWifiFailedScreen() {
+void DisplayManager::drawWifiFailedScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // WiFi icon mờ với dấu X chỉ lỗi, căn giữa màn hình
@@ -252,7 +278,8 @@ void DisplayManager::drawWifiFailedScreen() {
 }
 
 // Sinh mã token động 6 ký tự hex từ API_KEY và chu kỳ 60 giây thời gian thực NTP
-String DisplayManager::generateDynamicToken(time_t epoch) {
+String DisplayManager::generateDynamicToken(time_t epoch)
+{
   unsigned long window = (unsigned long)(epoch / 60);
   String payload = String(LOCKER_API_KEY) + String(LOCKER_CODE) + String(window);
 
@@ -260,7 +287,7 @@ String DisplayManager::generateDynamicToken(time_t epoch) {
   mbedtls_sha256_context ctx;
   mbedtls_sha256_init(&ctx);
   mbedtls_sha256_starts(&ctx, 0);
-  mbedtls_sha256_update(&ctx, (const unsigned char*)payload.c_str(), payload.length());
+  mbedtls_sha256_update(&ctx, (const unsigned char *)payload.c_str(), payload.length());
   mbedtls_sha256_finish(&ctx, shaResult);
   mbedtls_sha256_free(&ctx);
 
@@ -270,7 +297,8 @@ String DisplayManager::generateDynamicToken(time_t epoch) {
 }
 
 // Vẽ màn hình hiển thị mã QR toàn màn hình cực lớn
-void DisplayManager::drawQrScreen() {
+void DisplayManager::drawQrScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Nút quay lại trang chủ ở góc trên bên trái
@@ -288,13 +316,15 @@ void DisplayManager::drawQrScreen() {
 }
 
 // Vẽ mã QR toàn màn hình đang hoạt động kèm thanh đếm ngược tiến trình
-void DisplayManager::drawActiveQr() {
+void DisplayManager::drawActiveQr()
+{
   qrStatus = QR_STATUS_ACTIVE;
   qrStartTime = millis();
   lastQrProgressUpdate = millis();
 
   time_t now = time(nullptr);
-  if (now < 100000) {
+  if (now < 100000)
+  {
     now = 1711000000 + (millis() / 1000);
   }
 
@@ -317,8 +347,10 @@ void DisplayManager::drawActiveQr() {
   tft.fillRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, TFT_WHITE);
 
   // Vẽ các module đen của mã QR
-  for (uint8_t y = 0; y < qrcode.size; y++) {
-    for (uint8_t x = 0; x < qrcode.size; x++) {
+  for (uint8_t y = 0; y < qrcode.size; y++)
+  {
+    for (uint8_t x = 0; x < qrcode.size; x++)
+    {
       uint16_t color = qrcode_getModule(&qrcode, x, y) ? TFT_BLACK : TFT_WHITE;
       tft.fillRect(boxX + margin + x * scale, boxY + margin + y * scale, scale, scale, color);
     }
@@ -337,7 +369,8 @@ void DisplayManager::drawActiveQr() {
 }
 
 // Vẽ lớp phủ che mờ khi mã QR hết hạn kèm nút chạm làm mới
-void DisplayManager::drawExpiredQrOverlay() {
+void DisplayManager::drawExpiredQrOverlay()
+{
   qrStatus = QR_STATUS_EXPIRED;
   Serial.println("[QR] Ma QR da het han (60s) -> Hien thi overlay lam mo");
 
@@ -356,15 +389,18 @@ void DisplayManager::drawExpiredQrOverlay() {
   tft.drawRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, COLOR_BORDER);
 
   // Vẽ các module QR ở chế độ mờ ảo tương phản thấp
-  for (uint8_t y = 0; y < qrcode.size; y++) {
-    for (uint8_t x = 0; x < qrcode.size; x++) {
+  for (uint8_t y = 0; y < qrcode.size; y++)
+  {
+    for (uint8_t x = 0; x < qrcode.size; x++)
+    {
       uint16_t color = qrcode_getModule(&qrcode, x, y) ? COLOR_BORDER : COLOR_SURFACE;
       tft.fillRect(boxX + margin + x * scale, boxY + margin + y * scale, scale, scale, color);
     }
   }
 
   // Vẽ các đường kẻ scanline mờ tạo hiệu ứng kính mờ vô hiệu hóa camera
-  for (int sy = boxY; sy < boxY + totalSize; sy += 3) {
+  for (int sy = boxY; sy < boxY + totalSize; sy += 3)
+  {
     tft.drawFastHLine(boxX, sy, totalSize, COLOR_BG);
   }
 
@@ -402,33 +438,41 @@ void DisplayManager::drawExpiredQrOverlay() {
 }
 
 // Làm mới mã QR và đặt lại đồng hồ đếm ngược 60s
-void DisplayManager::refreshQrCode() {
+void DisplayManager::refreshQrCode()
+{
   Serial.println("[QR] Dang lam moi ma QR...");
   drawActiveQr();
 }
 
 // Cập nhật thanh tiến trình đếm ngược của mã QR
-void DisplayManager::updateIdleQrAnimation() {
-  if (currentState != STATE_QR) return;
+void DisplayManager::updateIdleQrAnimation()
+{
+  if (currentState != STATE_QR)
+    return;
 
-  if (qrStatus == QR_STATUS_ACTIVE) {
+  if (qrStatus == QR_STATUS_ACTIVE)
+  {
     unsigned long elapsed = millis() - qrStartTime;
 
-    if (elapsed >= QR_TTL_MS) {
+    if (elapsed >= QR_TTL_MS)
+    {
       drawExpiredQrOverlay();
       return;
     }
 
-    if (millis() - lastQrProgressUpdate >= 1000) {
+    if (millis() - lastQrProgressUpdate >= 1000)
+    {
       lastQrProgressUpdate = millis();
 
       int remainingMs = QR_TTL_MS - elapsed;
-      if (remainingMs < 0) remainingMs = 0;
+      if (remainingMs < 0)
+        remainingMs = 0;
 
       int barWidth = (remainingMs * 180) / QR_TTL_MS;
 
       tft.fillRect(70 + barWidth, 218, 180 - barWidth, 4, COLOR_SURFACE_LIGHT);
-      if (barWidth > 0) {
+      if (barWidth > 0)
+      {
         uint16_t barColor = (remainingMs < 15000) ? COLOR_WARNING : COLOR_SUCCESS;
         tft.fillRect(70, 218, barWidth, 4, barColor);
       }
@@ -444,7 +488,8 @@ void DisplayManager::updateIdleQrAnimation() {
 }
 
 // Vẽ màn hình Home Menu chính với 3 lựa chọn lớn: Nhập PIN, Quét QR và Face ID
-void DisplayManager::drawIdleScreen() {
+void DisplayManager::drawIdleScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Thanh trạng thái trên cùng
@@ -538,7 +583,8 @@ void DisplayManager::drawIdleScreen() {
 }
 
 // Vẽ giao diện toàn bộ màn hình bàn phím số cảm ứng
-void DisplayManager::drawKeypadScreen() {
+void DisplayManager::drawKeypadScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Thanh điều hướng phía trên gồm nút hủy thao tác và tiêu đề
@@ -573,34 +619,41 @@ void DisplayManager::drawKeypadScreen() {
 }
 
 // Cập nhật lại 6 ô hiển thị mã số OTP khi người dùng bấm phím hoặc xóa
-void DisplayManager::drawOtpBoxes() {
+void DisplayManager::drawOtpBoxes()
+{
   const int boxWidth = 32;
   const int boxHeight = 28;
   const int boxGap = 12;
   const int startX = (320 - (6 * boxWidth + 5 * boxGap)) / 2;
   const int startY = 37;
 
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 6; i++)
+  {
     int currentX = startX + i * (boxWidth + boxGap);
     uint16_t boxBg = COLOR_SURFACE;
     uint16_t boxBorder = COLOR_SURFACE_LIGHT;
 
-    if (i < (int)enteredPin.length()) {
+    if (i < (int)enteredPin.length())
+    {
       boxBorder = COLOR_ACCENT;
       tft.fillRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBg);
       tft.drawRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBorder);
 
-      char displayChar[2] = { enteredPin[i], '\0' };
+      char displayChar[2] = {enteredPin[i], '\0'};
       tft.setTextColor(COLOR_TEXT_PRIMARY, boxBg);
       tft.drawCentreString(displayChar, currentX + boxWidth / 2, startY + 5, 4);
-    } else if (i == (int)enteredPin.length()) {
+    }
+    else if (i == (int)enteredPin.length())
+    {
       boxBorder = COLOR_TEXT_PRIMARY;
       tft.fillRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBg);
       tft.drawRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBorder);
 
       tft.setTextColor(COLOR_TEXT_MUTED, boxBg);
       tft.drawCentreString("_", currentX + boxWidth / 2, startY + 2, 4);
-    } else {
+    }
+    else
+    {
       tft.fillRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBg);
       tft.drawRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBorder);
     }
@@ -608,7 +661,8 @@ void DisplayManager::drawOtpBoxes() {
 }
 
 // Vẽ một phím bấm riêng lẻ theo cột, hàng và màu sắc chỉ định
-void DisplayManager::drawKeypadButton(int col, int row, const char* label, uint32_t bg, uint32_t fg) {
+void DisplayManager::drawKeypadButton(int col, int row, const char *label, uint32_t bg, uint32_t fg)
+{
   const int startX = 36;
   const int startY = 74;
   const int keyWidth = 76;
@@ -624,15 +678,19 @@ void DisplayManager::drawKeypadButton(int col, int row, const char* label, uint3
   tft.setTextColor(fg, bg);
 
   // Phím chữ nhiều ký tự như DEL hiển thị font 2 để cân đối kích thước
-  if (strlen(label) > 1) {
+  if (strlen(label) > 1)
+  {
     tft.drawCentreString(label, x + keyWidth / 2, y + 10, 2);
-  } else {
+  }
+  else
+  {
     tft.drawCentreString(label, x + keyWidth / 2, y + 8, 4);
   }
 }
 
 // Vẽ giao diện thông báo xác thực thành công và số ngăn tủ được mở
-void DisplayManager::drawSuccessScreen() {
+void DisplayManager::drawSuccessScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Biểu tượng xác nhận hoàn tất
@@ -661,7 +719,8 @@ void DisplayManager::drawSuccessScreen() {
 }
 
 // Vẽ giao diện thông báo lỗi khi mã PIN không hợp lệ
-void DisplayManager::drawErrorScreen() {
+void DisplayManager::drawErrorScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Biểu tượng từ chối truy cập
@@ -677,16 +736,26 @@ void DisplayManager::drawErrorScreen() {
   tft.drawRoundRect(26, 104, 268, 68, 6, COLOR_DANGER);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  if (currentErrorMessage.length() > 16) {
+  if (currentErrorMessage.length() > 16)
+  {
     tft.drawCentreString(currentErrorMessage.c_str(), 160, 118, 2);
-  } else {
+  }
+  else
+  {
     tft.drawCentreString(currentErrorMessage.c_str(), 160, 114, 4);
   }
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  if (currentErrorMessage.indexOf("48") >= 0 || currentErrorMessage.indexOf("OVERDUE") >= 0) {
+  if (currentErrorMessage == ERR_TEXT_STATION_ERROR || currentErrorMessage == ERR_TEXT_SERVICE_ERROR)
+  {
     tft.drawCentreString("Please contact Management Office", 160, 146, 2);
-  } else {
+  }
+  else if (currentErrorMessage == ERR_TEXT_TRY_LATER || currentErrorMessage == ERR_TEXT_TOO_MANY_TRIES)
+  {
+    tft.drawCentreString("Please wait a few minutes", 160, 146, 2);
+  }
+  else
+  {
     tft.drawCentreString("Please check your app and try again", 160, 146, 2);
   }
 
@@ -696,24 +765,33 @@ void DisplayManager::drawErrorScreen() {
 }
 
 // Xử lý sự kiện chạm tại màn hình Home Menu (3 nút lựa chọn: PIN, QR, Face ID)
-void DisplayManager::handleIdleTouch(uint16_t x, uint16_t y) {
-  if (y < 70) return;
-  if (x < 107) {
+void DisplayManager::handleIdleTouch(uint16_t x, uint16_t y)
+{
+  if (y < 70)
+    return;
+  if (x < 107)
+  {
     Serial.printf("[DISPLAY] Cham nut PIN (%d, %d) -> Mo ban phim PIN\n", x, y);
     setState(STATE_KEYPAD);
-  } else if (x < 212) {
+  }
+  else if (x < 212)
+  {
     Serial.printf("[DISPLAY] Cham nut QR (%d, %d) -> Mo man hinh QR toan man hinh\n", x, y);
     showQrScreen();
-  } else {
+  }
+  else
+  {
     Serial.printf("[DISPLAY] Cham nut FACE ID (%d, %d) -> Bat dau dem nguoc chup khuon mat\n", x, y);
     startFaceCountdown();
   }
 }
 
 // Xử lý sự kiện chạm tại màn hình QR toàn màn hình
-void DisplayManager::handleQrTouch(uint16_t x, uint16_t y) {
+void DisplayManager::handleQrTouch(uint16_t x, uint16_t y)
+{
   // Nút quay lại ở góc trên bên trái
-  if (x <= 95 && y <= 35) {
+  if (x <= 95 && y <= 35)
+  {
     Serial.println("[QR] Back pressed -> Return to Idle");
     showIdle();
     return;
@@ -725,9 +803,11 @@ void DisplayManager::handleQrTouch(uint16_t x, uint16_t y) {
 }
 
 // Xử lý sự kiện nhấn phím trên màn hình bàn phím số
-void DisplayManager::handleKeypadTouch(uint16_t x, uint16_t y) {
+void DisplayManager::handleKeypadTouch(uint16_t x, uint16_t y)
+{
   // Kiểm tra nút hủy ở góc trên bên trái
-  if (x >= 0 && x <= 88 && y >= 0 && y <= 35) {
+  if (x >= 0 && x <= 88 && y >= 0 && y <= 35)
+  {
     Serial.println("[KEYPAD] Cancel pressed -> Return to Idle");
     showIdle();
     return;
@@ -741,40 +821,55 @@ void DisplayManager::handleKeypadTouch(uint16_t x, uint16_t y) {
   const int gapY = 6;
 
   // Xác định tọa độ ô phím người dùng vừa bấm trong lưới 3x4
-  for (int row = 0; row < 4; row++) {
+  for (int row = 0; row < 4; row++)
+  {
     int btnY = startY + row * (keyHeight + gapY);
-    if (y >= btnY && y <= btnY + keyHeight) {
-      for (int col = 0; col < 3; col++) {
+    if (y >= btnY && y <= btnY + keyHeight)
+    {
+      for (int col = 0; col < 3; col++)
+      {
         int btnX = startX + col * (keyWidth + gapX);
-        if (x >= btnX && x <= btnX + keyWidth) {
-          if (row == 3 && col == 0) {
+        if (x >= btnX && x <= btnX + keyWidth)
+        {
+          if (row == 3 && col == 0)
+          {
             // Phím C: Xóa toàn bộ chuỗi ký tự đã nhập
             enteredPin = "";
             drawOtpBoxes();
             Serial.println("[KEYPAD] Cleared all digits");
-          } else if (row == 3 && col == 2) {
+          }
+          else if (row == 3 && col == 2)
+          {
             // Phím DEL: Xóa lùi một ký tự
-            if (enteredPin.length() > 0) {
+            if (enteredPin.length() > 0)
+            {
               enteredPin.remove(enteredPin.length() - 1);
               drawOtpBoxes();
               Serial.printf("[KEYPAD] Deleted 1 digit -> Remaining: %s\n", enteredPin.c_str());
             }
-          } else {
+          }
+          else
+          {
             // Phím số từ 0 đến 9
             char pressedDigit = '0';
-            if (row < 3) {
+            if (row < 3)
+            {
               pressedDigit = '1' + (row * 3 + col);
-            } else if (row == 3 && col == 1) {
+            }
+            else if (row == 3 && col == 1)
+            {
               pressedDigit = '0';
             }
 
-            if (enteredPin.length() < 6) {
+            if (enteredPin.length() < 6)
+            {
               enteredPin += pressedDigit;
               drawOtpBoxes();
               Serial.printf("[KEYPAD] Entered: %c -> PIN: %s\n", pressedDigit, enteredPin.c_str());
 
               // Khi nhập đủ 6 ký tự mã OTP sẽ tự động gửi đi xác thực
-              if (enteredPin.length() == 6) {
+              if (enteredPin.length() == 6)
+              {
                 Serial.printf("[KEYPAD] Completed 6-digit PIN: %s -> Verifying\n", enteredPin.c_str());
 
                 // Hiển thị trạng thái đang xác thực trên thanh tiêu đề bàn phím
@@ -782,7 +877,8 @@ void DisplayManager::handleKeypadTouch(uint16_t x, uint16_t y) {
                 tft.setTextColor(COLOR_ACCENT, COLOR_BG);
                 tft.drawCentreString("VERIFYING PIN...", 200, 8, 2);
 
-                if (otpSubmitCallback) {
+                if (otpSubmitCallback)
+                {
                   String submittedPin = enteredPin;
                   otpSubmitCallback(submittedPin);
                 }
@@ -797,7 +893,8 @@ void DisplayManager::handleKeypadTouch(uint16_t x, uint16_t y) {
 }
 
 // Vẽ giao diện đếm ngược 3 giây kèm khung ngắm và thông báo hướng nhìn vào camera
-void DisplayManager::drawFaceCountdownScreen() {
+void DisplayManager::drawFaceCountdownScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Nút hủy thao tác ở góc trên bên trái
@@ -842,24 +939,31 @@ void DisplayManager::drawFaceCountdownScreen() {
 }
 
 // Cập nhật số đếm ngược từng giây và kích hoạt chụp ảnh khi hết thời gian
-void DisplayManager::updateFaceCountdownAnimation() {
-  if (currentState != STATE_FACE_COUNTDOWN) return;
+void DisplayManager::updateFaceCountdownAnimation()
+{
+  if (currentState != STATE_FACE_COUNTDOWN)
+    return;
 
-  if (millis() - lastCountdownTick >= 1000) {
+  if (millis() - lastCountdownTick >= 1000)
+  {
     lastCountdownTick = millis();
 
-    if (faceCountdownSec > 1) {
+    if (faceCountdownSec > 1)
+    {
       faceCountdownSec--;
       tft.fillRect(125, 70, 70, 60, COLOR_BG);
       char countBuf[4];
       snprintf(countBuf, sizeof(countBuf), "%d", faceCountdownSec);
       tft.setTextColor((faceCountdownSec == 1) ? COLOR_WARNING : COLOR_ACCENT, COLOR_BG);
       tft.drawCentreString(countBuf, 160, 76, 7);
-    } else {
+    }
+    else
+    {
       Serial.println("[FACE] Ket thuc dem nguoc -> Chop man hinh va chup anh");
       triggerScreenFlashEffect();
 
-      if (faceTriggerCallback) {
+      if (faceTriggerCallback)
+      {
         faceTriggerCallback();
       }
 
@@ -869,21 +973,25 @@ void DisplayManager::updateFaceCountdownAnimation() {
 }
 
 // Tạo hiệu ứng chớp sáng trắng giả lập màn trập máy ảnh trên màn hình LCD
-void DisplayManager::triggerScreenFlashEffect() {
+void DisplayManager::triggerScreenFlashEffect()
+{
   tft.fillScreen(TFT_WHITE);
   delay(80);
 }
 
 // Xử lý sự kiện nhấn nút hủy tại màn hình đếm ngược khuôn mặt
-void DisplayManager::handleFaceCountdownTouch(uint16_t x, uint16_t y) {
-  if (x <= 95 && y <= 35) {
+void DisplayManager::handleFaceCountdownTouch(uint16_t x, uint16_t y)
+{
+  if (x <= 95 && y <= 35)
+  {
     Serial.println("[FACE] Nguoi dung huy dem nguoc -> Quay ve man hinh cho");
     showIdle();
   }
 }
 
 // Vẽ giao diện thông báo đang gửi ảnh và chờ kết quả phân tích AI
-void DisplayManager::drawFaceProcessingScreen() {
+void DisplayManager::drawFaceProcessingScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Tiêu đề
@@ -911,33 +1019,37 @@ void DisplayManager::drawFaceProcessingScreen() {
 }
 
 // Cập nhật hoạt ảnh chấm chờ và kiểm tra thời gian quá hạn xác thực
-void DisplayManager::updateFaceProcessingAnimation() {
-  if (currentState != STATE_FACE_PROCESSING) return;
+void DisplayManager::updateFaceProcessingAnimation()
+{
+  if (currentState != STATE_FACE_PROCESSING)
+    return;
 
-  if (millis() - lastDotTime >= 500) {
+  if (millis() - lastDotTime >= 500)
+  {
     lastDotTime = millis();
     dotFrame = (dotFrame + 1) % 4;
 
     tft.fillRect(20, 166, 280, 20, COLOR_BG);
     tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-    const char* frames[] = {
-      "Please wait a moment",
-      "Please wait a moment .",
-      "Please wait a moment ..",
-      "Please wait a moment ..."
-    };
+    const char *frames[] = {
+        "Please wait a moment",
+        "Please wait a moment .",
+        "Please wait a moment ..",
+        "Please wait a moment ..."};
     tft.drawCentreString(frames[dotFrame], 160, 168, 2);
   }
 
   // Quá thời gian quy định mà chưa nhận được lệnh mở cửa sẽ báo lỗi
-  if (millis() - stateStartTime >= FACE_VERIFY_TIMEOUT_MS) {
+  if (millis() - stateStartTime >= FACE_VERIFY_TIMEOUT_MS)
+  {
     Serial.println("[FACE] Qua thoi gian xac thuc -> Bao loi timeout");
     showError("VERIFICATION TIMEOUT");
   }
 }
 
 // Vẽ giao diện thanh toán cước phí mở tủ với mã VietQR trên LCD
-void DisplayManager::drawPaymentQrScreen() {
+void DisplayManager::drawPaymentQrScreen()
+{
   tft.fillScreen(COLOR_BG);
 
   // Thanh tiêu đề phía trên
@@ -954,9 +1066,12 @@ void DisplayManager::drawPaymentQrScreen() {
   uint8_t qrcodeData[qrcode_getBufferSize(10)];
   bool qrGenerated = false;
 
-  if (paymentQrPayload.length() > 0) {
-    for (int v = 6; v <= 10; v++) {
-      if (qrcode_initText(&qrcode, qrcodeData, v, ECC_LOW, paymentQrPayload.c_str()) == 0) {
+  if (paymentQrPayload.length() > 0)
+  {
+    for (int v = 6; v <= 10; v++)
+    {
+      if (qrcode_initText(&qrcode, qrcodeData, v, ECC_LOW, paymentQrPayload.c_str()) == 0)
+      {
         qrGenerated = true;
         break;
       }
@@ -972,7 +1087,8 @@ void DisplayManager::drawPaymentQrScreen() {
   tft.fillRoundRect(leftCardX, leftCardY, leftCardW, leftCardH, 6, COLOR_SURFACE);
   tft.drawRoundRect(leftCardX, leftCardY, leftCardW, leftCardH, 6, COLOR_BORDER);
 
-  if (qrGenerated) {
+  if (qrGenerated)
+  {
     int scale = (qrcode.size * 3 + 12 <= leftCardW - 8) ? 3 : 2;
     int margin = (scale == 3) ? 5 : 8;
     int totalSize = qrcode.size * scale + margin * 2;
@@ -982,8 +1098,10 @@ void DisplayManager::drawPaymentQrScreen() {
     // Nền trắng cho mã QR để camera điện thoại dễ quét
     tft.fillRoundRect(qrX - 2, qrY - 2, totalSize + 4, totalSize + 4, 4, TFT_WHITE);
 
-    for (uint8_t y = 0; y < qrcode.size; y++) {
-      for (uint8_t x = 0; x < qrcode.size; x++) {
+    for (uint8_t y = 0; y < qrcode.size; y++)
+    {
+      for (uint8_t x = 0; x < qrcode.size; x++)
+      {
         uint16_t color = qrcode_getModule(&qrcode, x, y) ? TFT_BLACK : TFT_WHITE;
         tft.fillRect(qrX + margin + x * scale, qrY + margin + y * scale, scale, scale, color);
       }
@@ -992,7 +1110,9 @@ void DisplayManager::drawPaymentQrScreen() {
     // Dòng gợi ý quét QR dưới mã
     tft.setTextColor(COLOR_TEXT_ACCENT, COLOR_SURFACE);
     tft.drawCentreString("SCAN TO PAY FEE", leftCardX + leftCardW / 2, qrY + totalSize + 8, 1);
-  } else {
+  }
+  else
+  {
     // Trường hợp không có payload QR hoặc lỗi chuỗi
     tft.setTextColor(COLOR_DANGER, COLOR_SURFACE);
     tft.drawCentreString("QR ERROR", leftCardX + leftCardW / 2, leftCardY + 70, 2);
@@ -1016,9 +1136,12 @@ void DisplayManager::drawPaymentQrScreen() {
 
   // Hiển thị số tiền nổi bật
   char feeBuf[32];
-  if (paymentFeeAmount >= 1000) {
+  if (paymentFeeAmount >= 1000)
+  {
     snprintf(feeBuf, sizeof(feeBuf), "%d,%03d", paymentFeeAmount / 1000, paymentFeeAmount % 1000);
-  } else {
+  }
+  else
+  {
     snprintf(feeBuf, sizeof(feeBuf), "%d", paymentFeeAmount);
   }
   tft.setTextColor(COLOR_WARNING, COLOR_SURFACE);
@@ -1030,7 +1153,8 @@ void DisplayManager::drawPaymentQrScreen() {
   tft.drawString(" VND", amountX + amountWidth, rightCardY + 40, 2);
 
   // Hiển thị mã đơn hàng SePay
-  if (paymentOrderCode > 0) {
+  if (paymentOrderCode > 0)
+  {
     char orderBuf[32];
     snprintf(orderBuf, sizeof(orderBuf), "Order #%ld", paymentOrderCode);
     tft.setTextColor(COLOR_TEXT_ACCENT, COLOR_SURFACE);
@@ -1061,22 +1185,27 @@ void DisplayManager::drawPaymentQrScreen() {
 }
 
 // Xử lý sự kiện chạm tại màn hình thanh toán cước phí
-void DisplayManager::handlePaymentQrTouch(uint16_t x, uint16_t y) {
+void DisplayManager::handlePaymentQrTouch(uint16_t x, uint16_t y)
+{
   // Nút HỦY BO ở góc phải dưới
-  if (x >= 180 && x <= 312 && y >= 180 && y <= 230) {
+  if (x >= 180 && x <= 312 && y >= 180 && y <= 230)
+  {
     Serial.println("[KIOSK_PAYMENT] Nguoi dung bam Huy thanh toan -> Quay ve Home");
     showIdle();
   }
 }
 
 // Cập nhật vòng lặp phát hiện chạm, animation WiFi và đếm thời gian tự động chuyển màn hình
-void DisplayManager::update() {
+void DisplayManager::update()
+{
   // Cập nhật animation loading và đếm ngược cho màn hình WiFi
-  if (currentState == STATE_WIFI_CONNECTING || currentState == STATE_WIFI_FAILED) {
+  if (currentState == STATE_WIFI_CONNECTING || currentState == STATE_WIFI_FAILED)
+  {
     updateWifiAnimation();
 
     // Sau 5 giây thất bại sẽ tự thử kết nối lại bằng cách giữ nguyên state
-    if (currentState == STATE_WIFI_FAILED && millis() - stateStartTime >= 5000) {
+    if (currentState == STATE_WIFI_FAILED && millis() - stateStartTime >= 5000)
+    {
       Serial.println("[DISPLAY] WiFi retry countdown done -> Redraw connecting screen");
       currentSsid = currentSsid;
       setState(STATE_WIFI_CONNECTING);
@@ -1085,11 +1214,16 @@ void DisplayManager::update() {
   }
 
   // Cập nhật tiến trình đếm ngược mã QR khi đang ở màn hình QR
-  if (currentState == STATE_QR) {
+  if (currentState == STATE_QR)
+  {
     updateIdleQrAnimation();
-  } else if (currentState == STATE_FACE_COUNTDOWN) {
+  }
+  else if (currentState == STATE_FACE_COUNTDOWN)
+  {
     updateFaceCountdownAnimation();
-  } else if (currentState == STATE_FACE_PROCESSING) {
+  }
+  else if (currentState == STATE_FACE_PROCESSING)
+  {
     updateFaceProcessingAnimation();
   }
 
@@ -1098,53 +1232,80 @@ void DisplayManager::update() {
   bool pressed = tft.getTouch(&x, &y);
 
   // Xử lý sự kiện nhấn chạm chống rung và phân phối sự kiện theo từng màn hình
-  if (pressed) {
-    if (!wasTouched && (millis() - lastTouchTime > 180)) {
+  if (pressed)
+  {
+    if (!wasTouched && (millis() - lastTouchTime > 180))
+    {
       lastTouchTime = millis();
       wasTouched = true;
 
-      if (currentState == STATE_IDLE) {
+      if (currentState == STATE_IDLE)
+      {
         handleIdleTouch(x, y);
-      } else if (currentState == STATE_QR) {
+      }
+      else if (currentState == STATE_QR)
+      {
         handleQrTouch(x, y);
-      } else if (currentState == STATE_KEYPAD) {
+      }
+      else if (currentState == STATE_KEYPAD)
+      {
         handleKeypadTouch(x, y);
-      } else if (currentState == STATE_FACE_COUNTDOWN) {
+      }
+      else if (currentState == STATE_FACE_COUNTDOWN)
+      {
         handleFaceCountdownTouch(x, y);
-      } else if (currentState == STATE_PAYMENT_QR) {
+      }
+      else if (currentState == STATE_PAYMENT_QR)
+      {
         handlePaymentQrTouch(x, y);
       }
     }
-  } else {
+  }
+  else
+  {
     wasTouched = false;
   }
 
   // Tự động chuyển màn hình sau khoảng thời gian chờ quy định
-  if (currentState == STATE_SUCCESS) {
-    if (millis() - stateStartTime >= SUCCESS_SCREEN_TIMEOUT_MS) {
+  if (currentState == STATE_SUCCESS)
+  {
+    if (millis() - stateStartTime >= SUCCESS_SCREEN_TIMEOUT_MS)
+    {
       Serial.println("[DISPLAY] Success display timeout -> Return to Idle");
       showIdle();
     }
-  } else if (currentState == STATE_ERROR) {
-    if (millis() - stateStartTime >= ERROR_SCREEN_TIMEOUT_MS) {
+  }
+  else if (currentState == STATE_ERROR)
+  {
+    if (millis() - stateStartTime >= ERROR_SCREEN_TIMEOUT_MS)
+    {
       Serial.println("[DISPLAY] Error display timeout -> Return to Idle");
       showIdle();
     }
-  } else if (currentState == STATE_KEYPAD) {
+  }
+  else if (currentState == STATE_KEYPAD)
+  {
     // Nếu người dùng không thao tác gì trên bàn phím sau 30 giây thì tự quay về màn hình chờ
-    if (millis() - stateStartTime >= 30000 && enteredPin.length() == 0) {
+    if (millis() - stateStartTime >= 30000 && enteredPin.length() == 0)
+    {
       Serial.println("[DISPLAY] Keypad inactive for 30s -> Return to Idle");
       showIdle();
     }
-  } else if (currentState == STATE_QR) {
+  }
+  else if (currentState == STATE_QR)
+  {
     // Nếu ở màn hình QR quá thời gian quy định thì tự quay về màn hình chờ
-    if (millis() - stateStartTime >= QR_SCREEN_TIMEOUT_MS) {
+    if (millis() - stateStartTime >= QR_SCREEN_TIMEOUT_MS)
+    {
       Serial.println("[DISPLAY] QR screen inactive for 90s -> Return to Idle");
       showIdle();
     }
-  } else if (currentState == STATE_PAYMENT_QR) {
+  }
+  else if (currentState == STATE_PAYMENT_QR)
+  {
     // Nếu ở màn hình thanh toán quá thời gian quy định thì tự quay về màn hình chờ
-    if (millis() - stateStartTime >= PAYMENT_SCREEN_TIMEOUT_MS) {
+    if (millis() - stateStartTime >= PAYMENT_SCREEN_TIMEOUT_MS)
+    {
       Serial.println("[DISPLAY] Payment QR inactive for 180s -> Return to Idle");
       showIdle();
     }

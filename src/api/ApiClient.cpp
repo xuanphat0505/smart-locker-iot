@@ -1,17 +1,29 @@
 #include "ApiClient.h"
 #include "../config/Config.h"
+#include "ErrorTexts.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
 
+// Ánh xạ mã lỗi ổn định của máy chủ sang chữ ngắn trên LCD, mã lạ thì dựa vào mã HTTP
+static const char* mapErrorToDisplayText(const String& code, int httpCode) {
+  if (code == "CODE_INVALID") return ERR_TEXT_INVALID_CODE;
+  if (code == "PICKUP_LOCKED") return ERR_TEXT_TRY_LATER;
+  if (code == "QR_PROOF_EXPIRED") return ERR_TEXT_QR_EXPIRED;
+  if (code == "LOCKER_NOT_FOUND") return ERR_TEXT_STATION_ERROR;
+  if (httpCode == 429) return ERR_TEXT_TOO_MANY_TRIES;
+  if (httpCode >= 500) return ERR_TEXT_SERVICE_ERROR;
+  return ERR_TEXT_INVALID_CODE;
+}
+
 // Gửi mã OTP và mã trạm tủ lên máy chủ Backend để xác thực mở khóa bưu kiện
 OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* pinCode) {
-  OtpVerifyResult result = { false, 0, "NETWORK ERROR", false, 0, 0, "", "" };
+  OtpVerifyResult result = { false, 0, ERR_TEXT_NO_CONNECTION, false, 0, 0, "", "" };
 
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("[API] WiFi chưa được kết nối");
-    result.errorMessage = "NO WIFI CONNECTION";
+    result.errorMessage = ERR_TEXT_NO_CONNECTION;
     return result;
   }
 
@@ -47,8 +59,8 @@ OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* p
 
   if (httpCode > 0) {
     String response = http.getString();
-    Serial.print("[API] Dữ liệu phản hồi: ");
-    Serial.println(response);
+    // Không in nội dung phản hồi vì có thể chứa mã thanh toán và thông tin đơn hàng
+    Serial.printf("[API] Độ dài phản hồi: %u byte\n", (unsigned)response.length());
 
     JsonDocument resDoc;
     DeserializationError err = deserializeJson(resDoc, response);
@@ -62,7 +74,7 @@ OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* p
         result.orderCode = resDoc["orderCode"] | 0;
         result.qrPayload = resDoc["qrPayload"].as<String>();
         result.paymentUrl = resDoc["paymentUrl"].as<String>();
-        result.errorMessage = resDoc["message"] | "PAYMENT REQUIRED";
+        result.errorMessage = ERR_TEXT_PAY_FEE;
       } else {
         result.success = true;
         result.requiresPayment = false;
@@ -71,31 +83,17 @@ OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* p
       }
     } else {
       result.success = false;
-      String serverMsg = "";
-      if (err == DeserializationError::Ok) {
-        if (resDoc["message"].is<const char*>()) {
-          serverMsg = resDoc["message"].as<String>();
-        } else if (resDoc["error"].is<const char*>()) {
-          serverMsg = resDoc["error"].as<String>();
-        }
+      String errorCode = "";
+      if (err == DeserializationError::Ok && resDoc["code"].is<const char*>()) {
+        errorCode = resDoc["code"].as<String>();
       }
+      Serial.printf("[API] Mã lỗi máy chủ: %s\n", errorCode.c_str());
 
-      // Chuẩn hóa thông điệp lỗi ngắn gọn hiển thị vừa vặn trên màn hình LCD
-      if (serverMsg.indexOf("tạm khóa") >= 0 || serverMsg.indexOf("locked") >= 0) {
-        result.errorMessage = "BOX LOCKED";
-      } else if (serverMsg.indexOf("đã được lấy") >= 0 || serverMsg.indexOf("already") >= 0) {
-        result.errorMessage = "ALREADY PICKED";
-      } else if (serverMsg.indexOf("không tồn tại") >= 0 || serverMsg.indexOf("not found") >= 0) {
-        result.errorMessage = "LOCKER NOT FOUND";
-      } else if (serverMsg.indexOf("48") >= 0 || serverMsg.indexOf("thu hồi") >= 0 || serverMsg.indexOf("retrieval") >= 0) {
-        result.errorMessage = "OVERDUE > 48H";
-      } else {
-        result.errorMessage = "INVALID PIN CODE";
-      }
+      result.errorMessage = mapErrorToDisplayText(errorCode, httpCode);
     }
   } else {
     Serial.printf("[API] Lỗi kết nối HTTP: %s\n", http.errorToString(httpCode).c_str());
-    result.errorMessage = "SERVER UNREACHABLE";
+    result.errorMessage = ERR_TEXT_SERVICE_ERROR;
   }
 
   http.end();
