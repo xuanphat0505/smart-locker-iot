@@ -15,6 +15,9 @@ private:
 
   void reconnect();
 
+  // Hiển thị danh sách ngăn của cư dân vừa nhận diện khuôn mặt để chọn ngăn cần mở
+  void handleFaceSelect(JsonDocument& doc);
+
 public:
   MqttManager(BoxController& boxes);
   void begin();

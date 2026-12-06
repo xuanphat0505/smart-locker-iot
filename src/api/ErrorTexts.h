@@ -10,3 +10,4 @@ constexpr const char *ERR_TEXT_STATION_ERROR = "STATION ERROR";
 constexpr const char *ERR_TEXT_SERVICE_ERROR = "SERVICE ERROR";
 constexpr const char *ERR_TEXT_NO_CONNECTION = "NO CONNECTION";
 constexpr const char *ERR_TEXT_PAY_FEE = "PAY FEE TO UNLOCK";
+constexpr const char *ERR_TEXT_SESSION_EXPIRED = "SESSION EXPIRED";

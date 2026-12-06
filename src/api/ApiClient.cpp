@@ -12,6 +12,7 @@ static const char* mapErrorToDisplayText(const String& code, int httpCode) {
   if (code == "PICKUP_LOCKED") return ERR_TEXT_TRY_LATER;
   if (code == "QR_PROOF_EXPIRED") return ERR_TEXT_QR_EXPIRED;
   if (code == "LOCKER_NOT_FOUND") return ERR_TEXT_STATION_ERROR;
+  if (code == "SELECTION_EXPIRED") return ERR_TEXT_SESSION_EXPIRED;
   if (httpCode == 429) return ERR_TEXT_TOO_MANY_TRIES;
   if (httpCode >= 500) return ERR_TEXT_SERVICE_ERROR;
   return ERR_TEXT_INVALID_CODE;
@@ -19,6 +20,26 @@ static const char* mapErrorToDisplayText(const String& code, int httpCode) {
 
 // Gửi mã OTP và mã trạm tủ lên máy chủ Backend để xác thực mở khóa bưu kiện
 OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* pinCode) {
+  JsonDocument reqDoc;
+  reqDoc["lockerCode"] = lockerCode;
+  reqDoc["pinCode"] = pinCode;
+  String requestBody;
+  serializeJson(reqDoc, requestBody);
+  return postPickupRequest("/packages/pickup/otp", requestBody);
+}
+
+// Gửi ngăn cư dân đã chọn sau nhận diện khuôn mặt lên máy chủ để mở tủ hoặc nhận yêu cầu thanh toán
+OtpVerifyResult ApiClient::confirmFacePickup(const char* lockerCode, const char* packageId) {
+  JsonDocument reqDoc;
+  reqDoc["lockerCode"] = lockerCode;
+  reqDoc["packageId"] = packageId;
+  String requestBody;
+  serializeJson(reqDoc, requestBody);
+  return postPickupRequest("/packages/pickup/face/confirm", requestBody);
+}
+
+// Gửi yêu cầu nhận hàng kèm API key của trạm và phân loại phản hồi thành mở tủ, cần thanh toán hoặc lỗi
+OtpVerifyResult ApiClient::postPickupRequest(const char* path, const String& requestBody) {
   OtpVerifyResult result = { false, 0, ERR_TEXT_NO_CONNECTION, false, 0, 0, "", "" };
 
   if (WiFi.status() != WL_CONNECTED) {
@@ -27,7 +48,7 @@ OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* p
     return result;
   }
 
-  String url = String(API_SERVER_URL) + "/packages/pickup/otp";
+  String url = String(API_SERVER_URL) + path;
   Serial.print("[API] Đang gửi yêu cầu xác thực tới: ");
   Serial.println(url);
 
@@ -46,13 +67,6 @@ OtpVerifyResult ApiClient::verifyPickupOtp(const char* lockerCode, const char* p
   http.addHeader("x-api-key", LOCKER_API_KEY);
   http.addHeader("ngrok-skip-browser-warning", "true");
   http.setTimeout(4000);
-
-  // Chuẩn bị payload JSON gửi lên máy chủ
-  JsonDocument reqDoc;
-  reqDoc["lockerCode"] = lockerCode;
-  reqDoc["pinCode"] = pinCode;
-  String requestBody;
-  serializeJson(reqDoc, requestBody);
 
   int httpCode = http.POST(requestBody);
   Serial.printf("[API] Mã phản hồi HTTP: %d\n", httpCode);

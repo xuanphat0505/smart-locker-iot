@@ -80,6 +80,41 @@ void MqttManager::handleMessage(char *topic, byte *payload, unsigned int length)
                   targetBox, feeAmount, orderCode);
     displayManager.showPaymentQr(targetBox, feeAmount, orderCode, qrPayload, message);
   }
+  else if (command && strcmp(command, "FACE_SELECT") == 0)
+  {
+    handleFaceSelect(doc);
+  }
+}
+
+// Hiển thị danh sách ngăn để cư dân chọn, chỉ nhận khi màn hình đang chờ kết quả khuôn mặt và bỏ các ngăn không có trên tủ
+void MqttManager::handleFaceSelect(JsonDocument &doc)
+{
+  if (displayManager.getCurrentState() != STATE_FACE_PROCESSING)
+  {
+    Serial.println("[CMD] Bỏ qua FACE_SELECT vì màn hình không còn chờ kết quả khuôn mặt");
+    return;
+  }
+
+  FaceSelectItem items[FACE_SELECT_MAX_ITEMS];
+  int count = 0;
+  for (JsonObject entry : doc["items"].as<JsonArray>())
+  {
+    if (count >= FACE_SELECT_MAX_ITEMS)
+      break;
+    int boxNumber = entry["boxNumber"] | 0;
+    const char *packageId = entry["packageId"] | "";
+    if (!boxController.hasBox(boxNumber) || strlen(packageId) == 0)
+      continue;
+    items[count++] = {String(packageId), boxNumber, entry["feeDue"] | 0L};
+  }
+
+  Serial.printf("[CMD] Nhận FACE_SELECT với %d ngăn hợp lệ\n", count);
+  if (count == 0)
+  {
+    displayManager.showError(ERR_TEXT_STATION_ERROR);
+    return;
+  }
+  displayManager.showFaceSelect(items, count);
 }
 
 // Báo cáo trạng thái lên Broker, bản tin gắn số ngăn mang trạng thái của đúng ngăn đó, bản tin chung số ngăn bằng 0 kèm ảnh chụp cả các ngăn

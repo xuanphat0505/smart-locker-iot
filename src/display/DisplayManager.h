@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include <functional>
+#include "FaceSelectScreen.h"
 
 // Định nghĩa các trạng thái màn hình của trạm tủ thông minh
 enum DisplayState {
@@ -12,6 +13,7 @@ enum DisplayState {
   STATE_KEYPAD,          // Bàn phím số cảm ứng để nhập mã PIN
   STATE_FACE_COUNTDOWN,  // Màn hình đếm ngược 3s chuẩn bị chụp khuôn mặt
   STATE_FACE_PROCESSING, // Màn hình chờ kết quả xác thực AI
+  STATE_FACE_SELECT,     // Màn hình chọn ngăn khi khuôn mặt khớp với cư dân có nhiều kiện
   STATE_PAYMENT_QR,      // Màn hình hiển thị mã VietQR thanh toán cước phí mở tủ
   STATE_SUCCESS,
   STATE_ERROR
@@ -50,6 +52,16 @@ private:
   int faceCountdownSec;
   unsigned long lastCountdownTick;
   std::function<void()> faceTriggerCallback;
+
+  // Màn hình chọn ngăn sau nhận diện khuôn mặt và hàm xử lý khi cư dân chọn một ngăn
+  FaceSelectScreen faceSelectScreen;
+  std::function<void(const FaceSelectItem&)> faceSelectCallback;
+
+  // Xử lý chạm tại màn hình chọn ngăn
+  void handleFaceSelectTouch(uint16_t x, uint16_t y);
+
+  // Số miligiây còn lại trước khi màn hình chọn ngăn tự quay về màn hình chính
+  unsigned long faceSelectRemainingMs() const;
 
   // Quản lý vòng đời mã QR động
   QrStatus qrStatus;
@@ -175,6 +187,12 @@ public:
 
   // Chuyển sang màn hình đang xử lý nhận diện AI
   void showFaceProcessing();
+
+  // Hiển thị danh sách ngăn của cư dân vừa nhận diện khuôn mặt để chọn ngăn cần mở
+  void showFaceSelect(const FaceSelectItem* items, int count);
+
+  // Đăng ký hàm xử lý khi cư dân chọn một ngăn trong danh sách
+  void setOnFaceSelect(std::function<void(const FaceSelectItem&)> callback);
 
   // Đăng ký hàm xử lý khi người dùng nhập đủ 6 chữ số OTP
   void setOnOtpSubmit(std::function<void(const String&)> callback);

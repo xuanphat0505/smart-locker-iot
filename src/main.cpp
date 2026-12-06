@@ -40,6 +40,42 @@ void handleSerialUnlock()
 }
 #endif
 
+// Xử lý kết quả nhận hàng từ máy chủ dùng chung cho OTP và chọn ngăn sau Face ID: hiện QR thanh toán, mở ngăn hoặc báo lỗi
+void handlePickupResult(const OtpVerifyResult &res, const char *tag)
+{
+  if (res.requiresPayment)
+  {
+    int targetBox = res.boxNumber;
+    if (!boxController.hasBox(targetBox))
+    {
+      Serial.printf("%s Server trả số ngăn không hợp lệ: %d\n", tag, targetBox);
+      displayManager.showError("BOX UNAVAILABLE");
+      return;
+    }
+    Serial.printf("%s Yêu cầu thanh toán cước phí: %d VNĐ cho Ngăn #%d (Order #%ld)\n",
+                  tag, res.feeAmount, targetBox, res.orderCode);
+    displayManager.showPaymentQr(targetBox, res.feeAmount, res.orderCode,
+                                 res.qrPayload.c_str(), res.errorMessage.c_str());
+  }
+  else if (res.success)
+  {
+    int targetBox = res.boxNumber;
+    Serial.printf("%s Xác thực thành công từ Server -> Mở Ngăn #%d\n", tag, targetBox);
+    if (!boxController.unlock(targetBox, 5000))
+    {
+      displayManager.showError("BOX UNAVAILABLE");
+      return;
+    }
+    displayManager.showSuccess(targetBox);
+    mqttManager.publishStatus("DOOR_UNLOCKED", targetBox);
+  }
+  else
+  {
+    Serial.printf("%s Xác thực thất bại: %s -> Hiển thị lỗi\n", tag, res.errorMessage.c_str());
+    displayManager.showError(res.errorMessage.c_str());
+  }
+}
+
 void setup()
 {
   Serial.begin(115200);
@@ -107,31 +143,14 @@ void setup()
 
     // Gửi yêu cầu xác thực mã OTP lên máy chủ Backend NestJS
     OtpVerifyResult res = ApiClient::verifyPickupOtp(LOCKER_CODE, pin.c_str());
+    handlePickupResult(res, "[KIOSK_OTP]"); });
 
-    if (res.requiresPayment) {
-      int targetBox = res.boxNumber;
-      if (!boxController.hasBox(targetBox)) {
-        Serial.printf("[KIOSK_OTP] Server trả số ngăn không hợp lệ: %d\n", targetBox);
-        displayManager.showError("BOX UNAVAILABLE");
-        return;
-      }
-      Serial.printf("[KIOSK_OTP] Yêu cầu thanh toán cước phí: %d VNĐ cho Ngăn #%d (Order #%ld)\n",
-                    res.feeAmount, targetBox, res.orderCode);
-      displayManager.showPaymentQr(targetBox, res.feeAmount, res.orderCode,
-                                   res.qrPayload.c_str(), res.errorMessage.c_str());
-    } else if (res.success) {
-      int targetBox = res.boxNumber;
-      Serial.printf("[KIOSK_OTP] Xác thực thành công từ Server -> Mở Ngăn #%d\n", targetBox);
-      if (!boxController.unlock(targetBox, 5000)) {
-        displayManager.showError("BOX UNAVAILABLE");
-        return;
-      }
-      displayManager.showSuccess(targetBox);
-      mqttManager.publishStatus("DOOR_UNLOCKED", targetBox);
-    } else {
-      Serial.printf("[KIOSK_OTP] Xác thực thất bại: %s -> Hiển thị lỗi\n", res.errorMessage.c_str());
-      displayManager.showError(res.errorMessage.c_str());
-    } });
+  // Đăng ký callback khi cư dân chọn một ngăn sau nhận diện khuôn mặt để gửi lựa chọn lên máy chủ
+  displayManager.setOnFaceSelect([](const FaceSelectItem &item)
+                                 {
+    Serial.printf("[KIOSK_FACE] Cư dân chọn Ngăn #%d -> Gửi xác nhận lên máy chủ\n", item.boxNumber);
+    OtpVerifyResult res = ApiClient::confirmFacePickup(LOCKER_CODE, item.packageId.c_str());
+    handlePickupResult(res, "[KIOSK_FACE]"); });
 }
 
 void loop()

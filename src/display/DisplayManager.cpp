@@ -1,23 +1,10 @@
 #include "DisplayManager.h"
+#include "DisplayColors.h"
 #include "../config/Config.h"
 #include "../api/ErrorTexts.h"
 #include <mbedtls/sha256.h>
 #include <time.h>
 #include <qrcode.h>
-
-// Bảng màu giao diện Kiosk hiện đại phong cách công nghiệp tối giản
-#define COLOR_BG 0x08A5            // Nền chính xanh than tối #0F172A
-#define COLOR_SURFACE 0x1967       // Mặt phím than chì #1E293B
-#define COLOR_SURFACE_LIGHT 0x32A6 // Mặt phím phụ #334155
-#define COLOR_BORDER 0x4453        // Viền phím bấm #475569
-#define COLOR_ACCENT 0x0D5D        // Màu điểm nhấn Cyan Electric #0EA5E9
-#define COLOR_TEXT_ACCENT 0x3DBF   // Màu chữ điểm nhấn Sky #38BDF8
-#define COLOR_SUCCESS 0x15AC       // Xanh lá báo thành công #10B981
-#define COLOR_DANGER 0xED88        // Đỏ cảnh báo lỗi #EF4444
-#define COLOR_TEXT_MUTED 0x9536    // Màu chữ phụ Slate 400 #94A3B8
-#define COLOR_TEXT_PRIMARY 0xFFFF  // Màu chữ chính Trắng tinh
-#define COLOR_WARNING 0xFD20       // Màu vàng cam cảnh báo #FF6600
-#define COLOR_PURPLE 0x91F9        // Tím công nghệ cho Face ID #9333EA
 
 // Khởi tạo đối tượng quản lý màn hình cùng các trạng thái mặc định ban đầu
 DisplayManager::DisplayManager()
@@ -41,6 +28,7 @@ DisplayManager::DisplayManager()
       faceCountdownSec(FACE_COUNTDOWN_SECONDS),
       lastCountdownTick(0),
       faceTriggerCallback(nullptr),
+      faceSelectCallback(nullptr),
       qrStatus(QR_STATUS_ACTIVE),
       qrStartTime(0),
       currentQrToken(""),
@@ -96,6 +84,9 @@ void DisplayManager::setState(DisplayState newState)
   case STATE_FACE_PROCESSING:
     drawFaceProcessingScreen();
     break;
+  case STATE_FACE_SELECT:
+    faceSelectScreen.draw(tft, FACE_SELECT_TIMEOUT_MS);
+    break;
   case STATE_PAYMENT_QR:
     drawPaymentQrScreen();
     break;
@@ -150,6 +141,49 @@ void DisplayManager::showFaceProcessing()
 void DisplayManager::setOnFaceTrigger(std::function<void()> callback)
 {
   faceTriggerCallback = callback;
+}
+
+// Nạp danh sách ngăn của cư dân vừa nhận diện khuôn mặt và chuyển sang màn hình chọn ngăn
+void DisplayManager::showFaceSelect(const FaceSelectItem *items, int count)
+{
+  faceSelectScreen.setItems(items, count);
+  setState(STATE_FACE_SELECT);
+}
+
+// Lưu hàm callback xử lý khi cư dân chọn một ngăn trong danh sách
+void DisplayManager::setOnFaceSelect(std::function<void(const FaceSelectItem &)> callback)
+{
+  faceSelectCallback = callback;
+}
+
+// Tính thời gian còn lại của màn hình chọn ngăn, bằng 0 khi đã hết giờ
+unsigned long DisplayManager::faceSelectRemainingMs() const
+{
+  unsigned long elapsed = millis() - stateStartTime;
+  return elapsed >= FACE_SELECT_TIMEOUT_MS ? 0 : FACE_SELECT_TIMEOUT_MS - elapsed;
+}
+
+// Xử lý chạm tại màn hình chọn ngăn: hủy thì về màn hình chính, chọn ngăn thì hiện màn chờ rồi gọi callback gửi lựa chọn lên máy chủ
+void DisplayManager::handleFaceSelectTouch(uint16_t x, uint16_t y)
+{
+  int pickedIndex = -1;
+  FaceSelectAction action = faceSelectScreen.handleTouch(tft, x, y, faceSelectRemainingMs(), pickedIndex);
+
+  if (action == FACE_SELECT_CANCEL)
+  {
+    Serial.println("[FACE_SELECT] Nguoi dung bam Huy -> Quay ve Home");
+    showIdle();
+  }
+  else if (action == FACE_SELECT_PICK)
+  {
+    const FaceSelectItem &item = faceSelectScreen.itemAt(pickedIndex);
+    Serial.printf("[FACE_SELECT] Nguoi dung chon Ngan #%d\n", item.boxNumber);
+    faceSelectScreen.drawWaiting(tft, item.boxNumber);
+    if (faceSelectCallback)
+    {
+      faceSelectCallback(item);
+    }
+  }
 }
 
 // Kích hoạt hiển thị màn hình mở tủ thành công cùng số ngăn tương ứng
@@ -927,11 +961,11 @@ void DisplayManager::drawFaceCountdownScreen()
   tft.setTextColor(COLOR_ACCENT, COLOR_BG);
   tft.drawCentreString(countBuf, 160, 76, 7);
 
-  // Thanh hướng dẫn người dùng hướng nhìn về camera đặt bên cạnh tủ
+  // Thanh hướng dẫn người dùng nhìn lên camera đặt phía trên màn hình
   tft.fillRoundRect(8, 170, 304, 26, 4, COLOR_SURFACE);
   tft.drawRoundRect(8, 170, 304, 26, 4, COLOR_WARNING);
   tft.setTextColor(COLOR_WARNING, COLOR_SURFACE);
-  tft.drawCentreString("LOOK AT THE SIDE CAMERA ->", 160, 175, 2);
+  tft.drawCentreString("LOOK UP AT THE CAMERA", 160, 175, 2);
 
   // Ghi chú giữ góc nhìn thẳng
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
@@ -1226,6 +1260,18 @@ void DisplayManager::update()
   {
     updateFaceProcessingAnimation();
   }
+  else if (currentState == STATE_FACE_SELECT)
+  {
+    // Hết thời gian chọn ngăn thì quay về màn hình chính, phiên phía máy chủ cũng sẽ tự hết hạn
+    unsigned long remainingMs = faceSelectRemainingMs();
+    if (remainingMs == 0)
+    {
+      Serial.println("[FACE_SELECT] Het thoi gian chon ngan -> Quay ve Home");
+      showIdle();
+      return;
+    }
+    faceSelectScreen.drawCountdown(tft, remainingMs);
+  }
 
   uint16_t x = 0;
   uint16_t y = 0;
@@ -1258,6 +1304,10 @@ void DisplayManager::update()
       else if (currentState == STATE_PAYMENT_QR)
       {
         handlePaymentQrTouch(x, y);
+      }
+      else if (currentState == STATE_FACE_SELECT)
+      {
+        handleFaceSelectTouch(x, y);
       }
     }
   }
