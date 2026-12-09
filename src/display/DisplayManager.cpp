@@ -344,7 +344,7 @@ void DisplayManager::drawQrScreen()
   // Tiêu đề màn hình quét mã QR
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
   tft.drawCentreString("SCAN QR TO UNLOCK", 185, 8, 2);
-  tft.drawFastHLine(0, 31, 320, COLOR_SURFACE);
+  tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   drawActiveQr();
 }
@@ -377,8 +377,9 @@ void DisplayManager::drawActiveQr()
   const int boxX = (320 - totalSize) / 2;
   const int boxY = 34;
 
-  // Thẻ trắng chứa mã QR kích thước lớn
+  // Thẻ trắng chứa mã QR kích thước lớn, có viền để tách khỏi nền sáng
   tft.fillRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, TFT_WHITE);
+  tft.drawRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, COLOR_BORDER);
 
   // Vẽ các module đen của mã QR
   for (uint8_t y = 0; y < qrcode.size; y++)
@@ -418,24 +419,14 @@ void DisplayManager::drawExpiredQrOverlay()
   const int boxX = (320 - totalSize) / 2;
   const int boxY = 34;
 
-  // Vẽ nền thẻ tối màu cho mã QR bị làm mờ
-  tft.fillRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, COLOR_SURFACE);
+  // Phủ kín vùng mã QR bằng nền xám thay vì vẽ lại các module, vì trên nền sáng mã mờ vẫn có thể bị camera đọc được
+  tft.fillRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, COLOR_SURFACE_LIGHT);
   tft.drawRoundRect(boxX - 2, boxY - 2, totalSize + 4, totalSize + 4, 6, COLOR_BORDER);
 
-  // Vẽ các module QR ở chế độ mờ ảo tương phản thấp
-  for (uint8_t y = 0; y < qrcode.size; y++)
-  {
-    for (uint8_t x = 0; x < qrcode.size; x++)
-    {
-      uint16_t color = qrcode_getModule(&qrcode, x, y) ? COLOR_BORDER : COLOR_SURFACE;
-      tft.fillRect(boxX + margin + x * scale, boxY + margin + y * scale, scale, scale, color);
-    }
-  }
-
-  // Vẽ các đường kẻ scanline mờ tạo hiệu ứng kính mờ vô hiệu hóa camera
+  // Vẽ các đường kẻ scanline mờ cho biết mã đã bị vô hiệu hóa
   for (int sy = boxY; sy < boxY + totalSize; sy += 3)
   {
-    tft.drawFastHLine(boxX, sy, totalSize, COLOR_BG);
+    tft.drawFastHLine(boxX, sy, totalSize, COLOR_BORDER);
   }
 
   // Thẻ kính mờ nổi bật ở chính giữa mã QR
@@ -533,7 +524,7 @@ void DisplayManager::drawIdleScreen()
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
   tft.drawString(LOCKER_CODE, 200, 7, 2);
-  tft.drawFastHLine(0, 27, 320, COLOR_SURFACE_LIGHT);
+  tft.drawFastHLine(0, 27, 320, COLOR_BORDER);
 
   // Tiêu đề chào mừng và hướng dẫn
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
@@ -558,7 +549,7 @@ void DisplayManager::drawIdleScreen()
   tft.drawCentreString("PIN CODE", 57, 124, 2);
 
   tft.fillRoundRect(18, 152, 78, 24, 4, COLOR_ACCENT);
-  tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_ACCENT);
+  tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_ACCENT);
   tft.drawCentreString("ENTER", 57, 156, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
@@ -581,7 +572,7 @@ void DisplayManager::drawIdleScreen()
   tft.drawCentreString("SCAN QR", 160, 124, 2);
 
   tft.fillRoundRect(121, 152, 78, 24, 4, COLOR_ACCENT);
-  tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_ACCENT);
+  tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_ACCENT);
   tft.drawCentreString("SHOW QR", 160, 156, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
@@ -609,7 +600,7 @@ void DisplayManager::drawIdleScreen()
   tft.drawCentreString("FACE ID", 263, 124, 2);
 
   tft.fillRoundRect(224, 152, 78, 24, 4, COLOR_ACCENT);
-  tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_ACCENT);
+  tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_ACCENT);
   tft.drawCentreString("SCAN FACE", 263, 156, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
@@ -629,7 +620,7 @@ void DisplayManager::drawKeypadScreen()
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
   tft.drawCentreString("ENTER PICKUP CODE", 200, 8, 2);
-  tft.drawFastHLine(0, 31, 320, COLOR_SURFACE);
+  tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   // Vẽ 6 ô hiển thị các ký tự mã PIN
   drawOtpBoxes();
@@ -665,7 +656,7 @@ void DisplayManager::drawOtpBoxes()
   {
     int currentX = startX + i * (boxWidth + boxGap);
     uint16_t boxBg = COLOR_SURFACE;
-    uint16_t boxBorder = COLOR_SURFACE_LIGHT;
+    uint16_t boxBorder = COLOR_BORDER;
 
     if (i < (int)enteredPin.length())
     {
@@ -729,7 +720,7 @@ void DisplayManager::drawSuccessScreen()
 
   // Biểu tượng xác nhận hoàn tất
   tft.fillCircle(160, 44, 20, COLOR_SUCCESS);
-  tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SUCCESS);
+  tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_SUCCESS);
   tft.drawCentreString("OK", 160, 34, 4);
 
   tft.setTextColor(COLOR_SUCCESS, COLOR_BG);
@@ -759,7 +750,7 @@ void DisplayManager::drawErrorScreen()
 
   // Biểu tượng từ chối truy cập
   tft.fillCircle(160, 44, 20, COLOR_DANGER);
-  tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_DANGER);
+  tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_DANGER);
   tft.drawCentreString("X", 160, 34, 4);
 
   tft.setTextColor(COLOR_DANGER, COLOR_BG);
@@ -940,11 +931,11 @@ void DisplayManager::drawFaceCountdownScreen()
   // Tiêu đề màn hình nhận diện khuôn mặt
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
   tft.drawCentreString("FACE RECOGNITION", 195, 8, 2);
-  tft.drawFastHLine(0, 31, 320, COLOR_SURFACE);
+  tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
-  // Khung ngắm khuôn mặt với 4 góc điểm nhấn Neon
+  // Khung ngắm khuôn mặt với 4 góc điểm nhấn
   const int boxX = 100, boxY = 40, boxW = 120, boxH = 120;
-  tft.drawRoundRect(boxX, boxY, boxW, boxH, 8, COLOR_SURFACE_LIGHT);
+  tft.drawRoundRect(boxX, boxY, boxW, boxH, 8, COLOR_BORDER);
   const int cl = 16;
   tft.drawFastHLine(boxX, boxY, cl, COLOR_ACCENT);
   tft.drawFastVLine(boxX, boxY, cl, COLOR_ACCENT);
@@ -1006,10 +997,10 @@ void DisplayManager::updateFaceCountdownAnimation()
   }
 }
 
-// Tạo hiệu ứng chớp sáng trắng giả lập màn trập máy ảnh trên màn hình LCD
+// Tạo hiệu ứng chớp tối giả lập màn trập máy ảnh, dùng màu tối vì chớp trắng không còn thấy được trên nền sáng
 void DisplayManager::triggerScreenFlashEffect()
 {
-  tft.fillScreen(TFT_WHITE);
+  tft.fillScreen(COLOR_TEXT_PRIMARY);
   delay(80);
 }
 
@@ -1031,7 +1022,7 @@ void DisplayManager::drawFaceProcessingScreen()
   // Tiêu đề
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
   tft.drawCentreString("FACE VERIFICATION", 160, 8, 2);
-  tft.drawFastHLine(0, 31, 320, COLOR_SURFACE);
+  tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   // Vòng tròn trung tâm thể hiện ảnh đã chụp
   tft.fillCircle(160, 68, 22, COLOR_SURFACE);
@@ -1129,8 +1120,9 @@ void DisplayManager::drawPaymentQrScreen()
     int qrX = leftCardX + (leftCardW - totalSize) / 2;
     int qrY = leftCardY + 8;
 
-    // Nền trắng cho mã QR để camera điện thoại dễ quét
+    // Nền trắng cho mã QR để camera điện thoại dễ quét, có viền để tách khỏi thẻ trắng
     tft.fillRoundRect(qrX - 2, qrY - 2, totalSize + 4, totalSize + 4, 4, TFT_WHITE);
+    tft.drawRoundRect(qrX - 2, qrY - 2, totalSize + 4, totalSize + 4, 4, COLOR_BORDER);
 
     for (uint8_t y = 0; y < qrcode.size; y++)
     {

@@ -56,7 +56,7 @@ void FaceSelectScreen::draw(TFT_eSPI& tft, unsigned long remainingMs) {
   tft.fillScreen(COLOR_BG);
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
   tft.drawString("CHOOSE A BOX", 10, 8, 2);
-  tft.drawFastHLine(0, 31, 320, COLOR_SURFACE);
+  tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   int first = page * ROWS_PER_PAGE;
   for (int index = first; index < first + ROWS_PER_PAGE && index < itemCount; index++) {
@@ -137,7 +137,7 @@ void FaceSelectScreen::drawConfirmButton(TFT_eSPI& tft) {
   uint16_t fill = isEnabled ? COLOR_SUCCESS : COLOR_SURFACE;
   tft.fillRoundRect(CONFIRM_X, FOOTER_Y, CONFIRM_W, FOOTER_H, 4, fill);
   tft.drawRoundRect(CONFIRM_X, FOOTER_Y, CONFIRM_W, FOOTER_H, 4, isEnabled ? COLOR_SUCCESS : COLOR_BORDER);
-  tft.setTextColor(isEnabled ? COLOR_TEXT_PRIMARY : COLOR_TEXT_MUTED, fill);
+  tft.setTextColor(isEnabled ? COLOR_TEXT_ON_ACCENT : COLOR_TEXT_MUTED, fill);
   tft.drawCentreString("CONFIRM", CONFIRM_X + CONFIRM_W / 2, FOOTER_Y + 7, 2);
 }
 
