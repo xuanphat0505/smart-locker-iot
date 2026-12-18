@@ -1,5 +1,6 @@
 #include "DisplayManager.h"
 #include "DisplayColors.h"
+#include "BoldText.h"
 #include "../config/Config.h"
 #include "../api/ErrorTexts.h"
 #include <mbedtls/sha256.h>
@@ -242,11 +243,11 @@ void DisplayManager::drawWifiConnectingScreen()
   // Dòng chính animated - chứa trạng thái kết nối + chấm loading
   // Vùng này sẽ được xóa và vẽ lại bởi updateWifiAnimation mỗi 600ms
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("Connecting WiFi .", 160, 126, 2);
+  drawBoldCentreString(tft, "Connecting WiFi .", 160, 126, 2);
 
   // SSID hiển thị nhỏ, mờ nhẹ bên dưới
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString(currentSsid.c_str(), 160, 152, 2);
+  drawBoldCentreString(tft, currentSsid.c_str(), 160, 152, 2);
 }
 
 // Cập nhật animation bằng cách thêm dấu chấm vào dòng chữ chính mỗi 600ms
@@ -264,7 +265,7 @@ void DisplayManager::updateWifiAnimation()
     tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
 
     const char *frames[] = {"Connecting WiFi .", "Connecting WiFi ..", "Connecting WiFi ..."};
-    tft.drawCentreString(frames[dotFrame], 160, 126, 2);
+    drawBoldCentreString(tft, frames[dotFrame], 160, 126, 2);
   }
   else if (currentState == STATE_WIFI_FAILED)
   {
@@ -278,7 +279,7 @@ void DisplayManager::updateWifiAnimation()
     tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
     char countdown[28];
     snprintf(countdown, sizeof(countdown), "Retry in %ds...", remaining);
-    tft.drawCentreString(countdown, 160, 170, 2);
+    drawBoldCentreString(tft, countdown, 160, 170, 2);
   }
 }
 
@@ -301,14 +302,14 @@ void DisplayManager::drawWifiFailedScreen()
 
   // Dòng trạng thái chính
   tft.setTextColor(COLOR_DANGER, COLOR_BG);
-  tft.drawCentreString("Connection failed", 160, 128, 2);
+  drawBoldCentreString(tft, "Connection failed", 160, 128, 2);
 
   // SSID mờ bên dưới
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString(currentSsid.c_str(), 160, 149, 2);
+  drawBoldCentreString(tft, currentSsid.c_str(), 160, 149, 2);
 
   // Dòng đếm ngược retry (sẽ được cập nhật bởi updateWifiAnimation)
-  tft.drawCentreString("Retry in 5s...", 160, 170, 2);
+  drawBoldCentreString(tft, "Retry in 5s...", 160, 170, 2);
 }
 
 // Sinh mã token động 6 ký tự hex từ API_KEY và chu kỳ 60 giây thời gian thực NTP
@@ -339,11 +340,11 @@ void DisplayManager::drawQrScreen()
   tft.fillRoundRect(8, 4, 82, 24, 4, COLOR_SURFACE);
   tft.drawRoundRect(8, 4, 82, 24, 4, COLOR_BORDER);
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("< BACK", 49, 8, 2);
+  drawBoldCentreString(tft, "< BACK", 49, 8, 2);
 
   // Tiêu đề màn hình quét mã QR
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("SCAN QR TO UNLOCK", 185, 8, 2);
+  drawBoldCentreString(tft, "SCAN QR TO UNLOCK", 185, 8, 2);
   tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   drawActiveQr();
@@ -400,7 +401,7 @@ void DisplayManager::drawActiveQr()
   char tokenLabel[40];
   snprintf(tokenLabel, sizeof(tokenLabel), "CODE: %s (60s) - TAP TO REFRESH", currentQrToken.c_str());
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString(tokenLabel, 160, 225, 1);
+  drawBoldCentreString(tft, tokenLabel, 160, 225, 1);
 }
 
 // Vẽ lớp phủ che mờ khi mã QR hết hạn kèm nút chạm làm mới
@@ -448,10 +449,10 @@ void DisplayManager::drawExpiredQrOverlay()
 
   // Dòng trạng thái hết hạn và hướng dẫn chạm làm mới
   tft.setTextColor(COLOR_WARNING, COLOR_SURFACE);
-  tft.drawCentreString("QR EXPIRED", 160, cardY + 36, 2);
+  drawBoldCentreString(tft, "QR EXPIRED", 160, cardY + 36, 2);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  tft.drawCentreString("TAP TO REFRESH", 160, cardY + 54, 2);
+  drawBoldCentreString(tft, "TAP TO REFRESH", 160, cardY + 54, 2);
 
   // Cập nhật thanh tiến trình sang màu đỏ cảnh báo và hiển thị hướng dẫn chân trang
   tft.fillRect(60, 218, 200, 22, COLOR_BG);
@@ -459,7 +460,7 @@ void DisplayManager::drawExpiredQrOverlay()
   tft.fillRoundRect(70, 218, 180, 4, 2, COLOR_DANGER);
 
   tft.setTextColor(COLOR_WARNING, COLOR_BG);
-  tft.drawCentreString("Code expired - Tap anywhere to refresh", 160, 225, 1);
+  drawBoldCentreString(tft, "Code expired - Tap anywhere to refresh", 160, 225, 1);
 }
 
 // Làm mới mã QR và đặt lại đồng hồ đếm ngược 60s
@@ -507,7 +508,7 @@ void DisplayManager::updateIdleQrAnimation()
       char tokenLabel[40];
       snprintf(tokenLabel, sizeof(tokenLabel), "CODE: %s (%ds) - TAP TO REFRESH", currentQrToken.c_str(), remainingSec);
       tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-      tft.drawCentreString(tokenLabel, 160, 225, 1);
+      drawBoldCentreString(tft, tokenLabel, 160, 225, 1);
     }
   }
 }
@@ -520,17 +521,17 @@ void DisplayManager::drawIdleScreen()
   // Thanh trạng thái trên cùng
   tft.fillCircle(18, 14, 4, COLOR_SUCCESS);
   tft.setTextColor(COLOR_SUCCESS, COLOR_BG);
-  tft.drawString("READY", 28, 7, 2);
+  drawBoldString(tft, "READY", 28, 7, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawString(LOCKER_CODE, 200, 7, 2);
+  drawBoldString(tft, LOCKER_CODE, 200, 7, 2);
   tft.drawFastHLine(0, 27, 320, COLOR_BORDER);
 
   // Tiêu đề chào mừng và hướng dẫn
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("SMART LOCKER", 160, 34, 4);
+  drawBoldCentreString(tft, "SMART LOCKER", 160, 34, 4);
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString("Choose pickup method", 160, 58, 2);
+  drawBoldCentreString(tft, "Choose pickup method", 160, 58, 2);
 
   // Thẻ 1: Nhập mã PIN (trái)
   tft.fillRoundRect(10, 78, 94, 152, 6, COLOR_SURFACE);
@@ -546,14 +547,14 @@ void DisplayManager::drawIdleScreen()
   tft.fillCircle(kx + 23, ky + 16, 2, COLOR_TEXT_ACCENT);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  tft.drawCentreString("PIN CODE", 57, 124, 2);
+  drawBoldCentreString(tft, "PIN CODE", 57, 124, 2);
 
   tft.fillRoundRect(18, 152, 78, 24, 4, COLOR_ACCENT);
   tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_ACCENT);
-  tft.drawCentreString("ENTER", 57, 156, 2);
+  drawBoldCentreString(tft, "ENTER", 57, 156, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("Keypad", 57, 186, 1);
+  drawBoldCentreString(tft, "Keypad", 57, 186, 1);
 
   // Thẻ 2: Quét mã QR (giữa)
   tft.fillRoundRect(113, 78, 94, 152, 6, COLOR_SURFACE);
@@ -569,14 +570,14 @@ void DisplayManager::drawIdleScreen()
   tft.fillRect(qx + 6, qy + 14, 4, 4, COLOR_TEXT_ACCENT);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  tft.drawCentreString("SCAN QR", 160, 124, 2);
+  drawBoldCentreString(tft, "SCAN QR", 160, 124, 2);
 
   tft.fillRoundRect(121, 152, 78, 24, 4, COLOR_ACCENT);
   tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_ACCENT);
-  tft.drawCentreString("SHOW QR", 160, 156, 2);
+  drawBoldCentreString(tft, "SHOW QR", 160, 156, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("Mobile app", 160, 186, 1);
+  drawBoldCentreString(tft, "Mobile app", 160, 186, 1);
 
   // Thẻ 3: Quét khuôn mặt Face ID (phải)
   tft.fillRoundRect(216, 78, 94, 152, 6, COLOR_SURFACE);
@@ -597,14 +598,14 @@ void DisplayManager::drawIdleScreen()
   tft.drawFastHLine(fx + 11, fy + 16, 8, COLOR_TEXT_ACCENT);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  tft.drawCentreString("FACE ID", 263, 124, 2);
+  drawBoldCentreString(tft, "FACE ID", 263, 124, 2);
 
   tft.fillRoundRect(224, 152, 78, 24, 4, COLOR_ACCENT);
   tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_ACCENT);
-  tft.drawCentreString("SCAN FACE", 263, 156, 2);
+  drawBoldCentreString(tft, "SCAN FACE", 263, 156, 2);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("Facial ID", 263, 186, 1);
+  drawBoldCentreString(tft, "Facial ID", 263, 186, 1);
 }
 
 // Vẽ giao diện toàn bộ màn hình bàn phím số cảm ứng
@@ -616,10 +617,10 @@ void DisplayManager::drawKeypadScreen()
   tft.fillRoundRect(8, 4, 76, 24, 4, COLOR_SURFACE);
   tft.drawRoundRect(8, 4, 76, 24, 4, COLOR_BORDER);
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("< CANCEL", 46, 8, 2);
+  drawBoldCentreString(tft, "< CANCEL", 46, 8, 2);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("ENTER PICKUP CODE", 200, 8, 2);
+  drawBoldCentreString(tft, "ENTER PICKUP CODE", 200, 8, 2);
   tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   // Vẽ 6 ô hiển thị các ký tự mã PIN
@@ -666,7 +667,7 @@ void DisplayManager::drawOtpBoxes()
 
       char displayChar[2] = {enteredPin[i], '\0'};
       tft.setTextColor(COLOR_TEXT_PRIMARY, boxBg);
-      tft.drawCentreString(displayChar, currentX + boxWidth / 2, startY + 5, 4);
+      drawBoldCentreString(tft, displayChar, currentX + boxWidth / 2, startY + 5, 4);
     }
     else if (i == (int)enteredPin.length())
     {
@@ -675,7 +676,7 @@ void DisplayManager::drawOtpBoxes()
       tft.drawRoundRect(currentX, startY, boxWidth, boxHeight, 4, boxBorder);
 
       tft.setTextColor(COLOR_TEXT_MUTED, boxBg);
-      tft.drawCentreString("_", currentX + boxWidth / 2, startY + 2, 4);
+      drawBoldCentreString(tft, "_", currentX + boxWidth / 2, startY + 2, 4);
     }
     else
     {
@@ -705,11 +706,11 @@ void DisplayManager::drawKeypadButton(int col, int row, const char *label, uint3
   // Phím chữ nhiều ký tự như DEL hiển thị font 2 để cân đối kích thước
   if (strlen(label) > 1)
   {
-    tft.drawCentreString(label, x + keyWidth / 2, y + 10, 2);
+    drawBoldCentreString(tft, label, x + keyWidth / 2, y + 10, 2);
   }
   else
   {
-    tft.drawCentreString(label, x + keyWidth / 2, y + 8, 4);
+    drawBoldCentreString(tft, label, x + keyWidth / 2, y + 8, 4);
   }
 }
 
@@ -721,10 +722,10 @@ void DisplayManager::drawSuccessScreen()
   // Biểu tượng xác nhận hoàn tất
   tft.fillCircle(160, 44, 20, COLOR_SUCCESS);
   tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_SUCCESS);
-  tft.drawCentreString("OK", 160, 34, 4);
+  drawBoldCentreString(tft, "OK", 160, 34, 4);
 
   tft.setTextColor(COLOR_SUCCESS, COLOR_BG);
-  tft.drawCentreString("ACCESS GRANTED", 160, 74, 4);
+  drawBoldCentreString(tft, "ACCESS GRANTED", 160, 74, 4);
 
   // Thẻ thông tin ngăn tủ đang mở
   tft.fillRoundRect(26, 104, 268, 68, 6, COLOR_SURFACE);
@@ -733,14 +734,14 @@ void DisplayManager::drawSuccessScreen()
   char boxInfo[32];
   snprintf(boxInfo, sizeof(boxInfo), "BOX #%02d OPENED", currentUnlockedBox);
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  tft.drawCentreString(boxInfo, 160, 114, 4);
+  drawBoldCentreString(tft, boxInfo, 160, 114, 4);
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("Please take your parcel & close door", 160, 146, 2);
+  drawBoldCentreString(tft, "Please take your parcel & close door", 160, 146, 2);
 
   // Dòng chú thích tự động kết thúc ở chân trang
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString("Locker door will auto-lock upon closing", 160, 196, 2);
+  drawBoldCentreString(tft, "Locker door will auto-lock upon closing", 160, 196, 2);
 }
 
 // Vẽ giao diện thông báo lỗi khi mã PIN không hợp lệ
@@ -751,10 +752,10 @@ void DisplayManager::drawErrorScreen()
   // Biểu tượng từ chối truy cập
   tft.fillCircle(160, 44, 20, COLOR_DANGER);
   tft.setTextColor(COLOR_TEXT_ON_ACCENT, COLOR_DANGER);
-  tft.drawCentreString("X", 160, 34, 4);
+  drawBoldCentreString(tft, "X", 160, 34, 4);
 
   tft.setTextColor(COLOR_DANGER, COLOR_BG);
-  tft.drawCentreString("ACCESS DENIED", 160, 74, 4);
+  drawBoldCentreString(tft, "ACCESS DENIED", 160, 74, 4);
 
   // Thẻ hiển thị nguyên nhân lỗi
   tft.fillRoundRect(26, 104, 268, 68, 6, COLOR_SURFACE);
@@ -763,30 +764,30 @@ void DisplayManager::drawErrorScreen()
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
   if (currentErrorMessage.length() > 16)
   {
-    tft.drawCentreString(currentErrorMessage.c_str(), 160, 118, 2);
+    drawBoldCentreString(tft, currentErrorMessage.c_str(), 160, 118, 2);
   }
   else
   {
-    tft.drawCentreString(currentErrorMessage.c_str(), 160, 114, 4);
+    drawBoldCentreString(tft, currentErrorMessage.c_str(), 160, 114, 4);
   }
 
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
   if (currentErrorMessage == ERR_TEXT_STATION_ERROR || currentErrorMessage == ERR_TEXT_SERVICE_ERROR)
   {
-    tft.drawCentreString("Please contact Management Office", 160, 146, 2);
+    drawBoldCentreString(tft, "Please contact Management Office", 160, 146, 2);
   }
   else if (currentErrorMessage == ERR_TEXT_TRY_LATER || currentErrorMessage == ERR_TEXT_TOO_MANY_TRIES)
   {
-    tft.drawCentreString("Please wait a few minutes", 160, 146, 2);
+    drawBoldCentreString(tft, "Please wait a few minutes", 160, 146, 2);
   }
   else
   {
-    tft.drawCentreString("Please check your app and try again", 160, 146, 2);
+    drawBoldCentreString(tft, "Please check your app and try again", 160, 146, 2);
   }
 
   // Dòng thông báo chuẩn bị quay lại bàn phím
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString("Returning to home screen shortly...", 160, 196, 2);
+  drawBoldCentreString(tft, "Returning to home screen shortly...", 160, 196, 2);
 }
 
 // Xử lý sự kiện chạm tại màn hình Home Menu (3 nút lựa chọn: PIN, QR, Face ID)
@@ -900,7 +901,7 @@ void DisplayManager::handleKeypadTouch(uint16_t x, uint16_t y)
                 // Hiển thị trạng thái đang xác thực trên thanh tiêu đề bàn phím
                 tft.fillRect(90, 4, 220, 24, COLOR_BG);
                 tft.setTextColor(COLOR_ACCENT, COLOR_BG);
-                tft.drawCentreString("VERIFYING PIN...", 200, 8, 2);
+                drawBoldCentreString(tft, "VERIFYING PIN...", 200, 8, 2);
 
                 if (otpSubmitCallback)
                 {
@@ -926,11 +927,11 @@ void DisplayManager::drawFaceCountdownScreen()
   tft.fillRoundRect(8, 4, 76, 24, 4, COLOR_SURFACE);
   tft.drawRoundRect(8, 4, 76, 24, 4, COLOR_BORDER);
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("< CANCEL", 46, 8, 2);
+  drawBoldCentreString(tft, "< CANCEL", 46, 8, 2);
 
   // Tiêu đề màn hình nhận diện khuôn mặt
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("FACE RECOGNITION", 195, 8, 2);
+  drawBoldCentreString(tft, "FACE RECOGNITION", 195, 8, 2);
   tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   // Khung ngắm khuôn mặt với 4 góc điểm nhấn
@@ -950,17 +951,17 @@ void DisplayManager::drawFaceCountdownScreen()
   char countBuf[4];
   snprintf(countBuf, sizeof(countBuf), "%d", faceCountdownSec);
   tft.setTextColor(COLOR_ACCENT, COLOR_BG);
-  tft.drawCentreString(countBuf, 160, 76, 7);
+  drawBoldCentreString(tft, countBuf, 160, 76, 7);
 
   // Thanh hướng dẫn người dùng nhìn lên camera đặt phía trên màn hình
   tft.fillRoundRect(8, 170, 304, 26, 4, COLOR_SURFACE);
   tft.drawRoundRect(8, 170, 304, 26, 4, COLOR_WARNING);
   tft.setTextColor(COLOR_WARNING, COLOR_SURFACE);
-  tft.drawCentreString("LOOK UP AT THE CAMERA", 160, 175, 2);
+  drawBoldCentreString(tft, "LOOK UP AT THE CAMERA", 160, 175, 2);
 
   // Ghi chú giữ góc nhìn thẳng
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString("Keep head straight & remove sunglasses", 160, 204, 1);
+  drawBoldCentreString(tft, "Keep head straight & remove sunglasses", 160, 204, 1);
 }
 
 // Cập nhật số đếm ngược từng giây và kích hoạt chụp ảnh khi hết thời gian
@@ -980,7 +981,7 @@ void DisplayManager::updateFaceCountdownAnimation()
       char countBuf[4];
       snprintf(countBuf, sizeof(countBuf), "%d", faceCountdownSec);
       tft.setTextColor((faceCountdownSec == 1) ? COLOR_WARNING : COLOR_ACCENT, COLOR_BG);
-      tft.drawCentreString(countBuf, 160, 76, 7);
+      drawBoldCentreString(tft, countBuf, 160, 76, 7);
     }
     else
     {
@@ -1021,7 +1022,7 @@ void DisplayManager::drawFaceProcessingScreen()
 
   // Tiêu đề
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("FACE VERIFICATION", 160, 8, 2);
+  drawBoldCentreString(tft, "FACE VERIFICATION", 160, 8, 2);
   tft.drawFastHLine(0, 31, 320, COLOR_BORDER);
 
   // Vòng tròn trung tâm thể hiện ảnh đã chụp
@@ -1030,17 +1031,17 @@ void DisplayManager::drawFaceProcessingScreen()
   tft.fillCircle(160, 68, 7, COLOR_SUCCESS);
 
   tft.setTextColor(COLOR_SUCCESS, COLOR_BG);
-  tft.drawCentreString("PHOTO CAPTURED!", 160, 102, 4);
+  drawBoldCentreString(tft, "PHOTO CAPTURED!", 160, 102, 4);
 
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_BG);
-  tft.drawCentreString("AI Anti-Spoofing & Face Match", 160, 134, 2);
+  drawBoldCentreString(tft, "AI Anti-Spoofing & Face Match", 160, 134, 2);
 
   // Dòng trạng thái chờ kết quả
   tft.fillRect(20, 166, 280, 20, COLOR_BG);
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_BG);
-  tft.drawCentreString("Please wait a moment .", 160, 168, 2);
+  drawBoldCentreString(tft, "Please wait a moment .", 160, 168, 2);
 
-  tft.drawCentreString("Locker door will unlock upon match", 160, 204, 1);
+  drawBoldCentreString(tft, "Locker door will unlock upon match", 160, 204, 1);
 }
 
 // Cập nhật hoạt ảnh chấm chờ và kiểm tra thời gian quá hạn xác thực
@@ -1061,7 +1062,7 @@ void DisplayManager::updateFaceProcessingAnimation()
         "Please wait a moment .",
         "Please wait a moment ..",
         "Please wait a moment ..."};
-    tft.drawCentreString(frames[dotFrame], 160, 168, 2);
+    drawBoldCentreString(tft, frames[dotFrame], 160, 168, 2);
   }
 
   // Quá thời gian quy định mà chưa nhận được lệnh mở cửa sẽ báo lỗi
@@ -1084,7 +1085,7 @@ void DisplayManager::drawPaymentQrScreen()
   char titleBuf[48];
   snprintf(titleBuf, sizeof(titleBuf), "PAY FOR BOX #%d", paymentBoxNumber);
   tft.setTextColor(COLOR_WARNING, COLOR_SURFACE);
-  tft.drawCentreString(titleBuf, 160, 11, 2);
+  drawBoldCentreString(tft, titleBuf, 160, 11, 2);
 
   // Khởi tạo và vẽ mã VietQR
   QRCode qrcode;
@@ -1135,16 +1136,16 @@ void DisplayManager::drawPaymentQrScreen()
 
     // Dòng gợi ý quét QR dưới mã
     tft.setTextColor(COLOR_TEXT_ACCENT, COLOR_SURFACE);
-    tft.drawCentreString("SCAN TO PAY FEE", leftCardX + leftCardW / 2, qrY + totalSize + 8, 1);
+    drawBoldCentreString(tft, "SCAN TO PAY FEE", leftCardX + leftCardW / 2, qrY + totalSize + 8, 1);
   }
   else
   {
     // Trường hợp không có payload QR hoặc lỗi chuỗi
     tft.setTextColor(COLOR_DANGER, COLOR_SURFACE);
-    tft.drawCentreString("QR ERROR", leftCardX + leftCardW / 2, leftCardY + 70, 2);
+    drawBoldCentreString(tft, "QR ERROR", leftCardX + leftCardW / 2, leftCardY + 70, 2);
     tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-    tft.drawCentreString("Please pay via", leftCardX + leftCardW / 2, leftCardY + 95, 1);
-    tft.drawCentreString("the mobile app", leftCardX + leftCardW / 2, leftCardY + 110, 1);
+    drawBoldCentreString(tft, "Please pay via", leftCardX + leftCardW / 2, leftCardY + 95, 1);
+    drawBoldCentreString(tft, "the mobile app", leftCardX + leftCardW / 2, leftCardY + 110, 1);
   }
 
   // Khung thông tin cước phí và hướng dẫn ở nửa bên phải màn hình
@@ -1158,7 +1159,7 @@ void DisplayManager::drawPaymentQrScreen()
 
   // Hiển thị nhãn cước phí
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("FEE DUE", rightCardX + rightCardW / 2, rightCardY + 10, 2);
+  drawBoldCentreString(tft, "FEE DUE", rightCardX + rightCardW / 2, rightCardY + 10, 2);
 
   // Hiển thị số tiền nổi bật
   char feeBuf[32];
@@ -1175,8 +1176,8 @@ void DisplayManager::drawPaymentQrScreen()
   const int amountWidth = tft.textWidth(feeBuf, 4);
   const int unitWidth = tft.textWidth(" VND", 2);
   const int amountX = rightCardX + (rightCardW - amountWidth - unitWidth) / 2;
-  tft.drawString(feeBuf, amountX, rightCardY + 30, 4);
-  tft.drawString(" VND", amountX + amountWidth, rightCardY + 40, 2);
+  drawBoldString(tft, feeBuf, amountX, rightCardY + 30, 4);
+  drawBoldString(tft, " VND", amountX + amountWidth, rightCardY + 40, 2);
 
   // Hiển thị mã đơn hàng SePay
   if (paymentOrderCode > 0)
@@ -1184,19 +1185,19 @@ void DisplayManager::drawPaymentQrScreen()
     char orderBuf[32];
     snprintf(orderBuf, sizeof(orderBuf), "Order #%ld", paymentOrderCode);
     tft.setTextColor(COLOR_TEXT_ACCENT, COLOR_SURFACE);
-    tft.drawCentreString(orderBuf, rightCardX + rightCardW / 2, rightCardY + 62, 1);
+    drawBoldCentreString(tft, orderBuf, rightCardX + rightCardW / 2, rightCardY + 62, 1);
   }
 
   // Hướng dẫn ứng dụng quét
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE);
-  tft.drawCentreString("Banking app", rightCardX + rightCardW / 2, rightCardY + 84, 1);
+  drawBoldCentreString(tft, "Banking app", rightCardX + rightCardW / 2, rightCardY + 84, 1);
   tft.setTextColor(COLOR_TEXT_MUTED, COLOR_SURFACE);
-  tft.drawCentreString("VietQR / MoMo / Zalo", rightCardX + rightCardW / 2, rightCardY + 98, 1);
+  drawBoldCentreString(tft, "VietQR / MoMo / Zalo", rightCardX + rightCardW / 2, rightCardY + 98, 1);
 
   // Thông báo cửa tự mở sau khi thanh toán
   tft.setTextColor(COLOR_SUCCESS, COLOR_SURFACE);
-  tft.drawCentreString("Door unlocks", rightCardX + rightCardW / 2, rightCardY + 118, 1);
-  tft.drawCentreString("after payment", rightCardX + rightCardW / 2, rightCardY + 130, 1);
+  drawBoldCentreString(tft, "Door unlocks", rightCardX + rightCardW / 2, rightCardY + 118, 1);
+  drawBoldCentreString(tft, "after payment", rightCardX + rightCardW / 2, rightCardY + 130, 1);
 
   // Nút HỦY / THOÁT về trang chủ
   const int btnX = rightCardX + 10;
@@ -1207,7 +1208,7 @@ void DisplayManager::drawPaymentQrScreen()
   tft.fillRoundRect(btnX, btnY, btnW, btnH, 4, COLOR_SURFACE_LIGHT);
   tft.drawRoundRect(btnX, btnY, btnW, btnH, 4, COLOR_DANGER);
   tft.setTextColor(COLOR_TEXT_PRIMARY, COLOR_SURFACE_LIGHT);
-  tft.drawCentreString("CANCEL", btnX + btnW / 2, btnY + 9, 2);
+  drawBoldCentreString(tft, "CANCEL", btnX + btnW / 2, btnY + 9, 2);
 }
 
 // Xử lý sự kiện chạm tại màn hình thanh toán cước phí
